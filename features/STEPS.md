@@ -19,7 +19,7 @@ itself, so a new tag needs only its row there. It also fails on a step that name
 | `bucketing-multivariate.feature` | `@flagsmith-bucketing` | `bucketing-multivariate` | Which variant an identity lands on, across UUIDs, case variants, Unicode and a 1 KB identifier. |
 | `bucketing-weights.feature` | `@flagsmith-bucketing` | `bucketing-weights` | Zero, uneven, under-100% and single-variant weights, at their exact boundaries. |
 | `bucketing-reweight.feature` | `@flagsmith-bucketing` | `bucketing-reweight-before`, `-after` | Changing a weight moves exactly the identities hashed into the moved range. |
-| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split. |
+| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split, the scaling by 9998 at a 75 boundary, and the re-hash of a hash of exactly 100. |
 | `bucketing-percentage-split.feature` | `@flagsmith-bucketing` | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100, including a hash of exactly 50 (`<=`, not `<`). |
 | `override-priority.feature` | `@flagsmith-override-priority` | `overrides-priority` | Identity override over segment override over environment default; segment priority; ties; enabled state. |
 | `operators.feature` | `@flagsmith-operators` | `operators` | Every segment condition operator, fed a trait as String, Integer, Float and Boolean. |
@@ -69,6 +69,8 @@ Connection details (Edge Proxy URL, control API, the fixed server-side key
 | `@float-boundary` | Scenario | Targets float32 hashing: a hash 2e-6 below a 99.99 variant boundary, which float32 rounds onto the boundary. Run it; the tag only names the bug class. |
 | `@variant-without-id` | Scenario | Targets the variant order when a multivariate value has no `id`: the engine orders by the full 128-bit `mv_fs_value_uuid`. Run it; the tag only names the bug class. |
 | `@decimal-threshold` | Scenario | Targets a `PERCENTAGE_SPLIT` threshold of `33.33` parsed as an integer. Run it; the tag only names the bug class. |
+| `@hash-scaling` | Scenario | Targets the bucket's scaling: `md5 % 9999` divided by 9998, not 9999. Bucket 7499 is 75.0050, just above a 75 boundary, and 74.9975 under the off-by-one. Run it; the tag only names the bug class. |
+| `@hash-100` | Scenario | Targets the re-hash: an identity whose bucket scales to exactly 100 is hashed again with its ids repeated. An SDK that keeps 100 serves the control value or leaves the identity out of a split. Run it; the tag only names the bug class. |
 | `@polling` | Scenario | Needs a client that refreshes the environment document by itself, in the background, at a configurable interval. **PHP excludes it** (see [Refresh intervals](#refresh-intervals)). |
 
 A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-features.py` rejects it.

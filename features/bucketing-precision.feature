@@ -15,6 +15,13 @@ Feature: Flagsmith: bucketing precision
   #   document order, walks the variants in another order.
   # - @decimal-threshold: a PERCENTAGE_SPLIT value of "33.33". An SDK that parses the threshold as
   #   an integer splits at 33.
+  # - @hash-scaling: the bucket is md5 % 9999, a whole number from 0 to 9998, divided by 9998. An
+  #   SDK that divides by 9999 instead lands bucket 7499 at 74.9975, not 75.0050, and serves the
+  #   first variant of a 75 / 25 split (mv-75-25) where the reference serves the second.
+  # - @hash-100: bucket 9998 scales to exactly 100, outside [0, 100). The engine then hashes again,
+  #   with the ids repeated ("<key>,<api_key>_<id>,<key>,<api_key>_<id>"). An SDK that keeps 100
+  #   serves the control value of a multivariate flag and leaves the identity out of every split.
+  #   The hash column shows the re-hash.
   #
   # The tags only name what a scenario targets; a harness runs them all. The hash column shows
   # eight decimals here, because the rows that matter differ from the boundary in the sixth.
@@ -72,3 +79,33 @@ Feature: Flagsmith: bucketing precision
       | split-33-33-5431 | out   | 33.33666733 | just above 33.33: out                       |
       | split-33-33-308  | out   | 50.67013403 | mid-range: out                              |
     # END GENERATED split-33-33
+
+  @local @remote @hash-scaling
+  Scenario Outline: the bucket is scaled by 9998, so bucket 7499 is just above 75
+    Given a stable provider with "bucketing-precision" configuration
+    And a String-flag with key "mv-75-25" and a default value "fallback"
+    When the flag is evaluated for identity "<identity>"
+    Then the flag value should be "<value>"
+
+    # BEGIN GENERATED mv-75-25
+    Examples:
+      | identity       | value | hash        | why                                              |
+      | mv-75-25-11851 | a     | 74.99499900 | bucket 7498: 74.9950, a under either scaling     |
+      | mv-75-25-7609  | b     | 75.00500100 | bucket 7499: 75.0050, b; / 9999 gives 74.9975, a |
+      | mv-75-25-26    | b     | 75.87517504 | just above 75: b                                 |
+    # END GENERATED mv-75-25
+
+  @local @remote @hash-100
+  Scenario Outline: an identity whose hash is exactly 100 is hashed again
+    Given a stable provider with "bucketing-precision" configuration
+    And a String-flag with key "<flag>" and a default value "fallback"
+    When the flag is evaluated for identity "<identity>"
+    Then the flag value should be "<value>"
+
+    # BEGIN GENERATED hash-100
+    Examples:
+      | flag        | identity        | value | hash    | why                                             |
+      | mv-75-25    | hash-100-6874   | a     | 3.2006  | re-hashed into a; kept at 100 it is control     |
+      | mv-75-25    | hash-100-157991 | b     | 99.8800 | re-hashed into b; kept at 100 it is control     |
+      | split-33-33 | hash-100-131089 | in    | 10.1420 | re-hashed into the split; kept at 100 it is out |
+    # END GENERATED hash-100

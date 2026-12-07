@@ -131,6 +131,38 @@
       "feature_state_value": "out",
       "feature_segment": null,
       "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 63,
+      "featurestate_uuid": "bb89841a-4eec-571b-89eb-661c7e993661",
+      "feature": {
+        "id": 63,
+        "name": "mv-75-25",
+        "type": "MULTIVARIATE"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 631,
+          "mv_fs_value_uuid": "136cd3a2-4a6a-5f76-a2c6-737e7708cd71",
+          "percentage_allocation": 75,
+          "multivariate_feature_option": {
+            "id": 631,
+            "value": "a"
+          }
+        },
+        {
+          "id": 632,
+          "mv_fs_value_uuid": "b9c32cf1-023b-5a12-9f4f-8b02a021ab23",
+          "percentage_allocation": 25,
+          "multivariate_feature_option": {
+            "id": 632,
+            "value": "b"
+          }
+        }
+      ]
     }
   ],
   "identity_overrides": [],
