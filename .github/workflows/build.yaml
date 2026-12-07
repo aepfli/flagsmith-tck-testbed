@@ -35,6 +35,24 @@ jobs:
         with:
           ref: ${{ inputs.release-tag || github.ref }}
 
+      # The launchpad's unit tests come before any image is built: they cover the control API
+      # contract and the copy-on-write publish path against a fake proxy, so a regression fails
+      # here in seconds instead of in the smoke test. They read ../flags/canonical-flags.json and
+      # supervise `sleep` as a stand-in for the Edge Proxy, both of which the runner provides.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: launchpad/go.mod
+          # No dependencies, so no go.sum to key a cache on.
+          cache: false
+
+      - name: Vet the launchpad
+        working-directory: launchpad
+        run: go vet ./...
+
+      - name: Test the launchpad
+        working-directory: launchpad
+        run: go test -race ./...
+
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -71,7 +89,7 @@ jobs:
           #
           # POST /start is the endpoint that carries the guarantee: it must not return until the
           # seeded flag state is actually being served. Use it, and in doing so test it.
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -sf "http://$CONTROL/healthz" >/dev/null; then break; fi
             sleep 1
           done
