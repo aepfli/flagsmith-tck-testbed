@@ -244,7 +244,7 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 | `segment-rules` | `ANY`, `NONE` and `ALL` over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh` | A running client sees a changed value, segment override and segment rule. |
 
-266 test cases (scenarios and Examples rows) in all; 263 run in `@remote` and 263 in `@local`.
+304 test cases (scenarios and Examples rows) in all; 301 run in `@remote` and 301 in `@local`.
 
 **Consuming them.** A harness, either an OpenFeature provider harness or one that drives a
 Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
