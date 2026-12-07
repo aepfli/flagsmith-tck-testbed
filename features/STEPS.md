@@ -31,3 +31,10 @@ mistake.
 
 The identifier is passed through **unchanged**: no trimming, case folding or Unicode
 normalisation, in the harness or in the transport. Several examples exist to catch exactly those.
+
+## Examples tables
+
+Columns no step reads (`hash`, `why`) are documentation: the bucket percentage the reference
+engine computed and the reason the row exists. Tables between `# BEGIN GENERATED` and
+`# END GENERATED` are written by `tools/generate-expected.py`; edit the generator or the config,
+never the table.
