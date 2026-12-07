@@ -21,6 +21,8 @@ mapping would get wrong.
 
 from __future__ import annotations
 
+import hashlib
+import struct
 import unicodedata
 import uuid
 from dataclasses import dataclass, field
@@ -85,18 +87,35 @@ class Config:
 
     # --- what a mapping would compute if it got one detail wrong -----------------------------
 
-    def mv_value_for(self, flag: str, pct: float, order: str = "id") -> str:
+    def mv_value_for(self, flag: str, pct: float, order: str = "id", f32: bool = False) -> str:
+        """The value a variant walk gives for hash `pct`. order: "id" (the reference: the value's id,
+        else its UUID as a 128-bit integer), "document", or "java-uuid" (no id: the UUID's most
+        significant 64 bits with the top bit masked off, as flagsmith-java-client maps it).
+        f32: the walk in float32 (hash, start and limit), as flagsmith-java-client computes it."""
         fs = self.feature_state(flag)
         values = fs["multivariate_feature_state_values"]
         if order == "id":
-            values = sorted(values, key=lambda v: v["id"])
+            values = sorted(values, key=lambda v: v.get("id") or uuid.UUID(v["mv_fs_value_uuid"]).int)
+        elif order == "java-uuid":
+            values = sorted(values, key=lambda v: v.get("id") or (uuid.UUID(v["mv_fs_value_uuid"]).int >> 64) & (2**63 - 1))
+        rnd = _f32 if f32 else (lambda x: x)
         start = 0.0
         for v in values:
-            limit = start + v["percentage_allocation"]
-            if start <= pct < limit:
+            limit = rnd(start + rnd(v["percentage_allocation"]))
+            if start <= rnd(pct) < limit:
                 return str(v["multivariate_feature_option"]["value"])
             start = limit
         return str(fs["feature_state_value"])
+
+
+def _f32(x: float) -> float:
+    return struct.unpack("f", struct.pack("f", x))[0]
+
+
+def java_pct(*ids: str) -> float:
+    """flagsmith-java-client's hash: the same bucket, divided and scaled in float32."""
+    k = int(hashlib.md5(",".join(ids).encode("utf-8")).hexdigest(), 16) % 9999
+    return _f32(_f32(_f32(float(k)) / 9998) * 100)
 
 
 def pct(*ids: str) -> float:
@@ -258,9 +277,10 @@ def gen_reweight(indent: str) -> list[str]:
     return table(["identity", "before", "after", "hash", "why"], rows, indent)
 
 
-def gen_split(flag: str, segment: str, wanted: list[tuple[Callable[[float], bool], str]], exact: list[tuple[float, str]] = ()) -> Callable[[str], list[str]]:
+def gen_split(flag: str, segment: str, wanted: list[tuple[Callable[[float], bool], str]], exact: list[tuple[float, str]] = (),
+              config: str = "bucketing-percentage-split", digits: int = 4) -> Callable[[str], list[str]]:
     def gen(indent: str) -> list[str]:
-        cfg = Config.load("bucketing-percentage-split")
+        cfg = Config.load(config)
         sid = cfg.segment_id(segment)
         threshold = float(next(c["value"] for s in cfg.document["project"]["segments"] if s["name"] == segment
                                for r in s["rules"] for rr in r["rules"] for c in rr["conditions"]
@@ -278,13 +298,17 @@ def gen_split(flag: str, segment: str, wanted: list[tuple[Callable[[float], bool
         ids += [(search(flag, lambda i, x=x: pct(sid, f"{cfg.api_key}_{i}") == x), why) for x, why in exact]
         ids.sort(key=lambda r: pct(sid, f"{cfg.api_key}_{r[0]}"))
         rows, wrong = [], {"bare identifier": 0, "strict <": 0}
+        if threshold != int(threshold):
+            wrong["integer threshold"] = 0
         for identifier, why in ids:
             value = cfg.evaluate(flag, identifier)
             h = pct(sid, f"{cfg.api_key}_{identifier}")
             assert (value == "in") == (h <= threshold), (identifier, value, h)
             wrong["bare identifier"] += (pct(sid, identifier) <= threshold) != (value == "in")
             wrong["strict <"] += (h < threshold) != (value == "in")
-            rows.append([identifier, value, fmt(h), why])
+            if "integer threshold" in wrong:
+                wrong["integer threshold"] += (h <= int(threshold)) != (value == "in")
+            rows.append([identifier, value, f"{h:.{digits}f}", why])
         REPORTS.append(Report(flag, len(rows), wrong))
         return table(["identity", "value", "hash", "why"], rows, indent)
 
@@ -308,6 +332,65 @@ def gen_split_with_trait(indent: str) -> list[str]:
         rows.append([identifier, plan, value, fmt(h(identifier)), why])
     assert [r[2] for r in rows] == ["in", "out", "out", "out"], rows
     return table(["identity", "plan", "value", "hash", "why"], rows, indent)
+
+
+# --- precision: what an integer boundary, an id on every variant, or an integer threshold hides ----
+
+
+def grid(k: int) -> float:
+    """The k-th of the 9998 hash values the engine can produce, exactly as it computes it."""
+    return ((k % 9999) / 9998) * 100
+
+
+def gen_mv_float_boundary(indent: str) -> list[str]:
+    """mv-99-99: a 99.99 / 0.01 split. The highest hash the engine produces below 100 is
+    9997/9998 * 100 = 99.98999800, two millionths below the boundary: variant a. In float32 the hash
+    and the boundary round to the same number, so a float32 walk hands that identity b."""
+    cfg = Config.load("bucketing-precision")
+    flag = "mv-99-99"
+    key = cfg.feature_key(flag)
+    h = lambda i: pct(key, f"{cfg.api_key}_{i}")
+    ids = [
+        (search(flag, lambda i: h(i) == grid(9997)), "2e-6 below 99.99: a; float32 says b"),
+        (search(flag, lambda i: h(i) == grid(9996)), "the next hash down: a"),
+        (search(flag, lambda i: 49 <= h(i) < 51), "mid-range: a"),
+    ]
+    rows, wrong = [], {"float32": 0, "bare identifier": 0}
+    for identifier, why in ids:
+        value = cfg.evaluate(flag, identifier)
+        hv = h(identifier)
+        assert cfg.mv_value_for(flag, hv) == value, (identifier, value, hv)
+        wrong["float32"] += cfg.mv_value_for(flag, java_pct(key, f"{cfg.api_key}_{identifier}"), f32=True) != value
+        wrong["bare identifier"] += cfg.mv_value_for(flag, pct(key, identifier)) != value
+        rows.append([identifier, value, f"{hv:.8f}", why])
+    assert wrong["float32"] >= 1, "no row separates a float32 walk from the reference"
+    REPORTS.append(Report(flag, len(rows), wrong))
+    return table(["identity", "value", "hash", "why"], rows, indent)
+
+
+def gen_mv_no_id(indent: str) -> list[str]:
+    """mv-no-id: two variants without an id, ordered by UUID. x (UUID 2...) owns [0, 30), y (UUID
+    9..., listed first) [30, 100). Masking the UUID's top bit (Java) or keeping document order puts
+    y first: y [0, 70), x [70, 100)."""
+    cfg = Config.load("bucketing-precision")
+    flag = "mv-no-id"
+    key = cfg.feature_key(flag)
+    h = lambda i: pct(key, f"{cfg.api_key}_{i}")
+    edges = [(0, 1, "near 0: x"), (29, 30, "just below 30: x"), (30, 31, "just above 30: y"),
+             (69, 70, "just below 70: y"), (70, 71, "just above 70: y"), (99, 100, "near 100: y")]
+    ids = [(search(flag, lambda i, lo=lo, hi=hi: lo <= h(i) < hi), why) for lo, hi, why in edges]
+    rows, wrong = [], {"java uuid priority": 0, "document order": 0, "bare identifier": 0}
+    for identifier, why in ids:
+        value = cfg.evaluate(flag, identifier)
+        hv = h(identifier)
+        assert cfg.mv_value_for(flag, hv) == value, (identifier, value, hv)
+        wrong["java uuid priority"] += cfg.mv_value_for(flag, hv, order="java-uuid") != value
+        wrong["document order"] += cfg.mv_value_for(flag, hv, order="document") != value
+        wrong["bare identifier"] += cfg.mv_value_for(flag, pct(key, identifier)) != value
+        rows.append([identifier, value, fmt(hv), why])
+    assert wrong["java uuid priority"] >= 2
+    REPORTS.append(Report(flag, len(rows), wrong))
+    return table(["identity", "value", "hash", "why"], rows, indent)
 
 
 GENERATORS: dict[str, Callable[[str], list[str]]] = {
@@ -352,6 +435,15 @@ GENERATORS: dict[str, Callable[[str], list[str]]] = {
         (lambda h: h > 99, "near 100: out"),
     ], exact=[(50.0, "exactly 50: the split is hash <= 50, so in")]),
     "split-50-premium": gen_split_with_trait,
+    "mv-99-99": gen_mv_float_boundary,
+    "mv-no-id": gen_mv_no_id,
+    "split-33-33": gen_split("split-33-33", "split-33-33", [
+        (lambda h: h < 1, "near 0: in"),
+        (lambda h: 50 < h < 51, "mid-range: out"),
+    ], exact=[
+        (grid(3332), "just below 33.33: in; threshold 33 says out"),
+        (grid(3333), "just above 33.33: out"),
+    ], config="bucketing-precision", digits=8),
 }
 
 

@@ -1,0 +1,138 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "bucketing-precision",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": [
+      {
+        "id": 601,
+        "name": "split-33-33",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "PERCENTAGE_SPLIT",
+                    "property_": null,
+                    "value": "33.33"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 6201,
+            "featurestate_uuid": "b867f5e5-7e20-58cc-8043-0b4692c1bfa6",
+            "feature": {
+              "id": 62,
+              "name": "split-33-33",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      }
+    ]
+  },
+  "feature_states": [
+    {
+      "django_id": 60,
+      "featurestate_uuid": "963fa2c6-c568-5d0e-b429-53efc5fe5eab",
+      "feature": {
+        "id": 60,
+        "name": "mv-99-99",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 601,
+          "mv_fs_value_uuid": "60843499-1578-5734-9df4-f187d3237cb4",
+          "percentage_allocation": 99.99,
+          "multivariate_feature_option": {
+            "id": 601,
+            "value": "a"
+          }
+        },
+        {
+          "id": 602,
+          "mv_fs_value_uuid": "22ed04fb-2053-5223-9aa4-bc9437fd1a9a",
+          "percentage_allocation": 0.01,
+          "multivariate_feature_option": {
+            "id": 602,
+            "value": "b"
+          }
+        }
+      ]
+    },
+    {
+      "django_id": 61,
+      "featurestate_uuid": "22d92c8b-8233-5448-8ab6-edc49fb72981",
+      "feature": {
+        "id": 61,
+        "name": "mv-no-id",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "mv_fs_value_uuid": "9e7c416d-6bf0-56f7-b708-ea2c9775f7c7",
+          "percentage_allocation": 70,
+          "multivariate_feature_option": {
+            "id": 612,
+            "value": "y"
+          }
+        },
+        {
+          "mv_fs_value_uuid": "29e0a744-6c33-55c2-8b90-225c7d9d9fe7",
+          "percentage_allocation": 30,
+          "multivariate_feature_option": {
+            "id": 611,
+            "value": "x"
+          }
+        }
+      ]
+    },
+    {
+      "django_id": 62,
+      "featurestate_uuid": "fed2047c-689b-565b-88ff-e7294990f7a1",
+      "feature": {
+        "id": 62,
+        "name": "split-33-33",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": [],
+  "updated_at": "2026-12-07T00:00:00.000000+00:00"
+}

@@ -72,7 +72,8 @@ CONFIG_STEP = re.compile(STEPS[0][0])
 REFRESH_STEP = re.compile(STEPS[1][0])
 
 MODES = {"@local", "@remote"}
-TAGS = MODES | {"@priority-tie", "@identity-overrides", "@disabled-value", "@integral-float", "@polling"}
+TAGS = MODES | {"@priority-tie", "@identity-overrides", "@disabled-value", "@integral-float", "@polling",
+                "@float-boundary", "@variant-without-id", "@decimal-threshold"}
 GROUP = re.compile(r"@flagsmith-[a-z0-9-]+")
 
 

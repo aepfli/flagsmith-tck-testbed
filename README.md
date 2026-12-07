@@ -224,11 +224,12 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 | --- | --- |
 | `bucketing-multivariate`, `bucketing-weights`, `bucketing-reweight` | Which multivariate variant an identity lands on: the hashed key, variant order, zero and uneven weights, allocations under 100%, exact boundaries, Unicode and long identifiers, and which identities move when a weight changes. |
 | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100%, including a hash of exactly 50. |
+| `bucketing-precision` | What integer weights and thresholds hide: float32 hashing at a 99.99 boundary, variants without an `id`, a 33.33% split. |
 | `override-priority` | Identity override over segment override over environment default; segment priority and ties; enabled state; the document's `identity_overrides`. |
 | `operators` | Every segment condition operator, with a trait passed as String, Integer, Float and Boolean. |
 | `refresh` | A running client sees a changed value, segment override and segment rule. |
 
-253 test cases (scenarios and Examples rows) in all; 250 run in `@remote` and 250 in `@local`.
+266 test cases (scenarios and Examples rows) in all; 263 run in `@remote` and 263 in `@local`.
 
 **Consuming them.** A harness, either an OpenFeature provider harness or one that drives a
 Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
