@@ -30,7 +30,7 @@ from typing import Any, Callable, Optional
 
 from flag_engine.utils.hashing import get_hashed_percentage_for_object_ids
 
-from .common import load_document, offline_client
+from .common import load_document, offline_client, record
 from .common import table as _table
 
 FEATURES = ("bucketing-*.feature",)
@@ -68,6 +68,7 @@ class Config:
         return self.document["api_key"]
 
     def evaluate(self, flag: str, identifier: str, traits: Optional[dict] = None) -> str:
+        record(self.name, flag, identifier, traits)
         flags = self.client.get_identity_flags(identifier, traits=traits or {})
         value = str(flags.get_feature_value(flag))
         case = {"config": self.name, "flag": flag, "identity": identifier, "traits": traits or {}, "value": value}

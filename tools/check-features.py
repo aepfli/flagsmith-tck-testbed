@@ -14,7 +14,9 @@ relies on (all documented in features/STEPS.md):
     then a comment header naming the config, STEPS.md and where expected values come from;
   * no `Background`: every scenario starts with its configuration step (after the refresh-interval
     step, if it has one);
-  * every scenario is tagged `@local`, `@remote` or both, and uses only the tags in TAGS;
+  * every scenario is tagged `@local`, `@remote` or both, and uses only the tags STEPS.md's Tags
+    table lists;
+  * every config a step names exists in configs/;
   * every step matches one of STEPS, and every step in STEPS is spelled out in STEPS.md;
   * a scenario that reads a disabled flag's configured value is tagged @disabled-value.
 
@@ -69,17 +71,25 @@ STEPS = [
 ]
 CONFIG_STEP = re.compile(STEPS[0][0])
 REFRESH_STEP = re.compile(STEPS[1][0])
+# The steps that name a config: the configuration step and the replacement step.
+CONFIG_NAMES = re.compile(r'(?:a stable provider with|environment is replaced by the) "([^"]*)" configuration')
 # Readable only by a plain SDK harness; every scenario using it must carry @disabled-value so an
 # OpenFeature harness can exclude it by tag.
 DISABLED_VALUE_STEP = re.compile(STEPS[-1][0])
 
 MODES = {"@local", "@remote"}
-TAGS = MODES | {"@priority-tie", "@identity-overrides", "@disabled-value", "@integral-float", "@polling",
-                "@float-boundary", "@variant-without-id", "@decimal-threshold"}
 GROUP = re.compile(r"@flagsmith-[a-z0-9-]+")
+CONFIGS = ROOT / "configs"
 
 
-def check(path: Path, errors: list[str]) -> int:
+def documented_tags(steps_md: str) -> set[str]:
+    """Every tag in the first column of STEPS.md's `## Tags` table: the one list of allowed tags."""
+    section = steps_md.split("\n## Tags\n", 1)[1].split("\n## ", 1)[0]
+    rows = [line.split("|")[1] for line in section.splitlines() if line.startswith("| `@")]
+    return {t for cell in rows for t in re.findall(r"`(@[a-z0-9-]+)`", cell)}
+
+
+def check(path: Path, errors: list[str], tags: set[str]) -> int:
     def err(line: int, msg: str) -> None:
         errors.append(f"{path.relative_to(ROOT)}:{line}: {msg}")
 
@@ -131,8 +141,8 @@ def check(path: Path, errors: list[str]) -> int:
         where = f"{p['name']!r}"
         if not names & MODES:
             err(at, f"{where} has neither @local nor @remote")
-        for t in sorted(names - TAGS):
-            err(at, f"{where}: unknown tag {t} (document it in STEPS.md and add it to TAGS)")
+        for t in sorted(names - tags):
+            err(at, f"{where}: unknown tag {t} (document it in the Tags table of features/STEPS.md)")
         steps = [s["text"] for s in p["steps"]]
         first = 1 if steps and REFRESH_STEP.fullmatch(steps[0]) else 0
         if len(steps) <= first or not CONFIG_STEP.fullmatch(steps[first]):
@@ -142,6 +152,9 @@ def check(path: Path, errors: list[str]) -> int:
         for s in steps:
             if not any(re.fullmatch(pattern, s) for pattern, _ in STEPS):
                 err(at, f"{where}: step not in the vocabulary: {s!r}")
+            for config in CONFIG_NAMES.findall(s):
+                if not (CONFIGS / f"{config}.json").is_file():
+                    err(at, f"{where}: no configs/{config}.json for {s!r}")
     return len(pickles)
 
 
@@ -151,9 +164,12 @@ def main() -> int:
     for _, spelled in STEPS:
         if f"`{spelled}`" not in documented:
             errors.append(f"features/STEPS.md: does not document `{spelled}`")
+    tags = documented_tags(documented)
+    if not MODES <= tags:
+        errors.append("features/STEPS.md: the Tags table must list @local and @remote")
     total = 0
     for path in sorted(FEATURES.glob("*.feature")):
-        n = check(path, errors)
+        n = check(path, errors, tags)
         print(f"{path.relative_to(ROOT)}: {n} pickles")
         total += n
     for e in errors:

@@ -20,7 +20,7 @@ import typing
 from flag_engine import engine
 from flagsmith.local_evaluation import LocalEvaluation
 
-from .common import cells, load_document, table, typed
+from .common import cells, load_document, record, table, typed
 
 FEATURES = ("override-priority.feature",)
 CONFIG = "overrides-priority"
@@ -63,7 +63,8 @@ SETS: typing.Dict[str, typing.Tuple[typing.Callable[[Row], Evaluation], typing.O
         None,
     ),
     "stored-traits": (lambda r: Evaluation("overridden-user", {}, r["key"]), None),
-    # The reference is stateless, so only the scenario's last evaluation matters.
+    # The reference is stateless, so only the scenario's last evaluation matters; PRIOR has the one
+    # before it.
     "sticky-traits": (lambda r: Evaluation("overridden-user", {}, "companion-flag"), None),
     "state-enabled": (lambda r: Evaluation(r["identity"], {"tier": r["tier"]}, r["key"]), True),
     "state-disabled": (lambda r: Evaluation(r["identity"], {"tier": r["tier"]}, r["key"]), False),
@@ -76,6 +77,13 @@ SETS: typing.Dict[str, typing.Tuple[typing.Callable[[Row], Evaluation], typing.O
         None,
     ),
     "identity-overrides": (lambda r: Evaluation(r["identity"], {}, r["key"]), None),
+}
+
+
+# set -> evaluations a scenario makes before the one it asserts. They are evaluated (and so recorded
+# as the block's inputs) but expect nothing.
+PRIOR: typing.Dict[str, typing.List[Evaluation]] = {
+    "sticky-traits": [Evaluation("overridden-user", {"tier": "gold"}, "companion-flag")],
 }
 
 
@@ -108,6 +116,7 @@ def _run(name: str, e: Evaluation) -> typing.Tuple[bool, typing.Any]:
     global _evaluator
     if _evaluator is None:
         _evaluator = Evaluator(load_document(CONFIG))
+    record(CONFIG, e.key, e.identity, e.traits)
     enabled, value = _evaluator(e)
     CASES.append({"set": name, **e._asdict(), "enabled": enabled, "value": value})
     return enabled, value
@@ -117,6 +126,8 @@ def _block(name: str) -> typing.Callable[[typing.List[str], str], typing.List[st
     row_to_eval, want_enabled = SETS[name]
 
     def run(body: typing.List[str], indent: str) -> typing.List[str]:
+        for e in PRIOR.get(name, []):
+            _run(name, e)
         if len(body) == 1 and (t := _THEN.match(body[0])):
             _, value = _run(name, row_to_eval({}))
             return [f'{t.group(1)}"{as_text(value)}"']

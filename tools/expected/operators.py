@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from .common import load_document, offline_client, table, typed
+from .common import load_document, offline_client, record, table, typed
 
 FEATURES = ("operators.feature",)
 CONFIG = "operators"
@@ -30,6 +30,7 @@ CLIENT = offline_client(DOCUMENT)
 
 
 def evaluate(flag: str, traits: Optional[dict] = None, identity: str = IDENTITY) -> str:
+    record(CONFIG, flag, identity, traits)
     return str(CLIENT.get_identity_flags(identity, traits=traits or {}).get_feature_value(flag))
 
 

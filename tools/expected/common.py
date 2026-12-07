@@ -14,6 +14,37 @@ CONFIGS = ROOT / "configs"
 FEATURES = ROOT / "features"
 
 
+# (feature file name, block name) -> the evaluations that block's generator made, as
+# evaluation_key()s. tools/expected/replay.py checks every scenario's asserted evaluation against it.
+EVALUATED: dict[tuple[str, str], set] = {}
+_block: Optional[tuple[str, str]] = None
+
+
+def begin_block(feature: str, name: str) -> None:
+    global _block
+    _block = (feature, name)
+    EVALUATED.setdefault(_block, set())
+
+
+def end_block() -> None:
+    global _block
+    _block = None
+
+
+def evaluation_key(config: str, flag: str, identity: Optional[str], traits: Optional[dict]) -> tuple:
+    """What one evaluation is, for comparing a generator's with a scenario's: the trait values keep
+    their type (True, 1 and 1.0 differ)."""
+    return (config, flag, identity,
+            tuple(sorted((k, type(v).__name__, v) for k, v in (traits or {}).items())))
+
+
+def record(config: str, flag: str, identity: Optional[str], traits: Optional[dict]) -> None:
+    """Note an evaluation the block being generated made. Every generator calls it for every
+    evaluation it writes an expectation from."""
+    if _block is not None:
+        EVALUATED[_block].add(evaluation_key(config, flag, identity, traits))
+
+
 def load_document(config: str) -> dict:
     return json.loads((CONFIGS / f"{config}.json").read_text(encoding="utf-8"))
 

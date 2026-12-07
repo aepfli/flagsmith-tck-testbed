@@ -7,8 +7,10 @@ each. The wording is neutral on purpose: two kinds of harness implement the same
   The steps that overlap with the OpenFeature provider TCK use the TCK's wording and meaning.
 - A **plain SDK harness** drives a Flagsmith SDK directly, in the style of Flagsmith/sdk-spec.
 
-`tools/check-features.py` holds the same list as patterns and fails CI on a step or tag that is not
-listed here. To add a step, add it to both.
+`tools/check-features.py` holds the same steps as patterns and fails CI on a step that is not
+listed here; to add a step, add it to both. It reads the allowed tags from the [Tags](#tags) table
+itself, so a new tag needs only its row there. It also fails on a step that names a config
+`configs/` does not have.
 
 ## Files
 
@@ -157,6 +159,12 @@ flagsmith-flag-engine, pinned, which is what the Edge Proxy runs). It rewrites o
 between `# BEGIN GENERATED <name>` and `# END GENERATED <name>`: an Examples table, or a single
 `Then the flag value should be` step. Edit the generator's inputs or the config, never a generated
 block. `refresh.feature` has no generated blocks: its values are the configs' literal values.
+
+The generator also checks the steps around each block. It replays every scenario through the
+reference client, step by step, and fails if a `Then` does not hold, or if a step evaluates a
+config, flag, identity or trait (with its type) that the block's generator did not evaluate. So
+editing a step without regenerating, or regenerating from inputs the steps do not use, fails
+`--check` even when the value happens to stay the same.
 
 Columns no step reads (`hash`, `why`, `what changed`) are documentation: the bucket percentage the
 reference engine computed, and why the row exists.
