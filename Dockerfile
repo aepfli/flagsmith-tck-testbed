@@ -3,13 +3,18 @@
 # meaning "kill the backend process" rather than "stop the container" -- the control API requires
 # that, because dynamically mapped host ports do not survive a container restart.
 
-FROM golang:1.22-alpine AS builder
+# Both bases are pinned by tag AND digest, so a build is reproducible and Renovate can still read
+# the tag to propose upgrades (it bumps tag and digest together).
+#
+# The launchpad is cross-compiled on the build host's native platform rather than built under QEMU:
+# Go cross-compiles natively, so a multi-arch build only emulates the final stage's RUN.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY launchpad/ ./
-RUN CGO_ENABLED=0 go build -trimpath -o /launchpad .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /launchpad .
 
-# Pinned by tag AND digest: reproducible builds, and Renovate reads the tag to propose upgrades
-# (it bumps tag and digest together).
 FROM flagsmith/edge-proxy:2.24.0@sha256:d85d754fc2a0e587f0a7928226a2b283792dc9db8861ef3b22301a9b32ab2801
 USER root
 COPY --from=builder /launchpad /launchpad
