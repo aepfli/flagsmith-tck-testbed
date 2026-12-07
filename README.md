@@ -5,10 +5,13 @@ the real Flagsmith [Edge Proxy](https://github.com/Flagsmith/edge-proxy) and exp
 control API the TCK drives, so every OpenFeature Flagsmith provider can be tested against the same
 known flag state.
 
-Image: `ghcr.io/flagsmith/flagsmith-tck-testbed`
+Image: `ghcr.io/aepfli/flagsmith-tck-testbed`. Repository and Go module:
+`github.com/aepfli/flagsmith-tck-testbed`.
 
-> Version 0.1.0 was published as `ghcr.io/aepfli/flagsmith-tck-testbed`, before the repository
-> moved to the Flagsmith organisation. Use the `ghcr.io/flagsmith/...` name for anything newer.
+> **Planned transfer to the Flagsmith org.** The repository is meant to move to the Flagsmith
+> organisation. When it does, the image name and the Go module path will change with it; the
+> release that makes the change will say so in its changelog. Until then, the names above are the
+> only ones published.
 
 ## Background: what the provider TCK is
 
@@ -60,7 +63,7 @@ Pin a released version. `:latest` is the newest release; `:main` and `:sha-<comm
 from the tip of `main`.
 
 ```bash
-docker run -d --name flagsmith-tck -P ghcr.io/flagsmith/flagsmith-tck-testbed:<version>
+docker run -d --name flagsmith-tck -P ghcr.io/aepfli/flagsmith-tck-testbed:<version>
 
 PROXY=$(docker port flagsmith-tck 8000/tcp | head -1)
 CONTROL=$(docker port flagsmith-tck 8080/tcp | head -1)
@@ -112,16 +115,19 @@ in the spec repository; this table describes how this testbed implements it.
 
 | Endpoint | Behaviour |
 | --- | --- |
-| `POST /start?config=<name>` | Loads the named configuration (default `default`, the canonical set; see [Configurations](#configurations)), starts the proxy if needed, and returns only once the proxy serves the new document. Unknown or malformed name: `400`, listing the available configurations. |
-| `POST /stop` | Kills the Edge Proxy. The container and the control API stay up. |
+| `POST /start?config=<name>` | Loads the named configuration (default `default`, the canonical set; see [Configurations](#configurations)), starts the proxy if it is not running (including after it exited on its own), and returns only once the proxy serves the new document. Unknown or malformed name: `400`, listing the available configurations. |
+| `POST /stop` | Kills the Edge Proxy and waits until it has exited. The container and the control API stay up. Succeeds when the proxy is already stopped, including when it exited on its own. |
 | `POST /restart?seconds=<n>` | Kills the proxy, waits `n` seconds (default 5), starts it again and waits until it serves. Flag state is preserved. A non-integer or negative `n`: `400`. |
 | `POST /change` | Toggles `changing-flag` between `foo` and `bar` and returns once the new value is served. `409` if the current configuration has no `changing-flag`. |
 | `POST /change?flag=<name>&value=<JSON literal>` | Sets one flag's environment-level `feature_state_value` and returns once it is served. Segment and identity overrides of the flag are left alone. Missing or malformed `flag` or `value`: `400`. No environment-level state for the flag: `404`. |
-| `POST /reset` | Restores the configuration last started, without restarting the proxy. |
+| `POST /reset` | Restores the configuration last started, without restarting the proxy, and returns once it is served. If the served document already equals that baseline (ignoring `updated_at` and `launchpad_revision`), it publishes nothing, so the revision and `updated_at` stay put and a polling SDK sees no change. |
 | `GET /healthz` | `200` with `{"status":"ok"}` while the control API is up. |
 
 Every control endpoint is `POST`; any other method gets `405`. `/change`, `/reset` and `/restart`
-answer `409` before the first `/start`. Errors use the control API's `Error` schema,
+answer `409` before the first `/start`. `/change` (both forms) and `/reset` also answer `409`, at
+once and without changing flag state, while the proxy is stopped, whether `/stop` stopped it or it
+exited on its own: call `/start` (or `/restart`, which keeps the state). The control API does not
+expect `/reset` to start a stopped backend. Errors use the control API's `Error` schema,
 `{"message": "..."}`.
 
 `value` is a JSON literal, so it carries its type, and strings need their quotes URL-encoded:
@@ -147,10 +153,17 @@ the new state. The launchpad never edits a published document: each change build
 numbers it, and stamps it with a top-level `launchpad_revision` (a counter that only goes up) and a
 fresh `updated_at`. The endpoint then polls the proxy's `GET /api/v1/environment-document`, which
 returns the document the proxy evaluates against, until it carries that revision or a later one,
-and checks that `GET /api/v1/flags/` answers. It gives up with a `500` after 30 seconds.
+and checks that `GET /api/v1/flags/` answers. It gives up with a `500` after 30 seconds, or at
+once if the proxy process exits meanwhile. A `/reset` with nothing to reset publishes no new
+document, and only checks that the proxy serves the current one.
 
-`launchpad_revision` is not part of Flagsmith's schema. The SDKs ignore it, as they ignore the other
-fields the real API sends that their models do not declare.
+The launchpad supervises the proxy process: if it exits without a `/stop` (a crash, a failed bind,
+a `kill` inside the container), the launchpad logs the exit status and treats the proxy as
+stopped, so the next `/start` launches a fresh one.
+
+`launchpad_revision` is not part of Flagsmith's schema. The Edge Proxy keeps and serves it without
+complaint, and the SDKs ignore it, as they ignore the other fields the real API sends that their
+models do not declare.
 
 The launchpad also serves `GET /api/v1/environment-document/` on `:8080`. That endpoint is for the
 Edge Proxy, not for providers.
@@ -206,8 +219,9 @@ and still evaluate wrongly, or fail only in an SDK's local evaluation.
   `"value": "3"` for a numeric trait.
 - **Dates are RFC 3339 with a timezone**, e.g. `2026-01-01T00:00:00.000000Z`. Python accepts a naive
   timestamp; the Go engine does not.
-- **No unknown top-level keys**, such as a `$comment`. Keep notes out of the document; the only
-  top-level field outside Flagsmith's schema should be the `launchpad_revision` the launchpad adds.
+- **No notes in the document**, such as a `$comment` key. An unknown top-level key is tolerated,
+  as the `launchpad_revision` the launchpad adds shows, but the document is served verbatim to
+  every local-evaluation SDK, so keep it to what Flagsmith's API would send plus that one stamp.
 - **`PERCENTAGE_SPLIT` conditions carry `"property_": null`.**
 - **Test segments with identity evaluation.** The proxy's `GET /api/v1/flags/` evaluates the
   environment without an identity, so it ignores trait and percentage-split segments altogether.
@@ -358,8 +372,10 @@ Flagsmith-specific scenarios that go beyond the canonical TCK live in this repos
   the image; their `@local` rows are only as checked as the harnesses that run them.
 - No Postgres and no Django, so it does not show the control API surviving a database-backed
   Flagsmith stack.
-- `/change`, `/restart` and `/reset` work and CI checks them, but no provider declares an event or
-  lifecycle capability yet, so no scenario drives them.
+- `/change`, `/restart` and `/reset` work and CI's smoke test checks them (state kept across
+  `/restart`, restored by `/reset`, no republish on a no-op `/reset`, `409` while stopped, and
+  recovery after the proxy is killed), but no provider declares an event or lifecycle capability
+  yet, so no scenario drives them.
 
 ## Maintaining
 

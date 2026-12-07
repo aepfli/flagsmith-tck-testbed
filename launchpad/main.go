@@ -15,6 +15,7 @@ package main
 // evaluation.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -269,6 +270,12 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 		}
 		seconds = n
 	}
+	// /restart restarts "with the configuration currently in effect"; before the first /start
+	// there is none, so refuse before causing an outage.
+	if lp.snapshot() == nil {
+		writeError(w, http.StatusConflict, errNotStarted)
+		return
+	}
 	if err := lp.proxy.stop(); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -279,11 +286,9 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// /restart preserves flag state, so wait for the current document -- not for the baseline.
+	// Read it after the outage: a /change cannot land during it (the proxy is stopped), but the
+	// current document is the one to wait for whatever happened.
 	snap := lp.snapshot()
-	if snap == nil {
-		writeError(w, http.StatusConflict, fmt.Errorf("not started"))
-		return
-	}
 	if err := lp.awaitServed(snap); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -295,18 +300,18 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 // served. A configuration without changing-flag gets 409; /change?flag=<name>&value=<json> sets
 // any flag instead (handleChangeFlag).
 //
-// Note what this does NOT do: it does not rewrite an input file. flagd-testbed's /change rewrites
-// rawflags/changing-flag.json in place, so the toggled value survives a later /start -- state
-// leaks across scenarios. Here /start rebuilds the document from its source (the canonical set or
-// the named config file), so the leak is structurally impossible.
+// It does not rewrite an input file: /start rebuilds the document from its source (the canonical
+// set or the named config file), so a toggle cannot survive the next /start.
+//
+// While the proxy is stopped it answers 409 and changes nothing (see mutable).
 func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Has("flag") { // POST /change?flag=<name>&value=<json> (configs.go)
 		lp.handleChangeFlag(w, r)
 		return
 	}
 	snap, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
-		if cur == nil {
-			return nil, errNotStarted
+		if err := lp.mutable(cur); err != nil {
+			return nil, err
 		}
 		v, ok := cur.value(changingFlag)
 		if !ok {
@@ -337,23 +342,81 @@ func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
 // OPTIONAL in the control API, but it matters here for the same reason it matters for GO Feature
 // Flag: this is a polling architecture on two hops, so a /start blip is expensive and hard for a
 // provider to tell apart from a real event.
+//
+// A reset with nothing to reset publishes nothing: if the served document already equals the
+// baseline, apart from its publish stamps, the revision and updated_at stay as they are. A fresh
+// updated_at is exactly what a polling or local-evaluation SDK reads as an environment change, and
+// /reset runs before every scenario, so republishing would hand each scenario a spurious change.
+//
+// Like /change, it answers 409 and changes nothing while the proxy is stopped: the control API
+// says /reset is not expected to start a backend, and restoring a baseline nobody can see would
+// only wait out the probe timeout.
 func (lp *launchpad) handleReset(w http.ResponseWriter, r *http.Request) {
-	snap, err := lp.update(func(*environmentDocument) (*environmentDocument, error) {
-		// Read under the same lock update holds; /start replaces baseline under it too.
-		if lp.baseline == nil {
-			return nil, errNotStarted
+	lp.mu.Lock()
+	var cur *environmentDocument
+	if lp.current != nil {
+		cur = lp.current.doc
+	}
+	snap, err := lp.current, lp.mutable(cur)
+	if err == nil {
+		// Read under the same lock; /start replaces baseline under it too.
+		var same bool
+		same, err = sameContent(lp.current.doc, lp.baseline)
+		if err == nil && !same {
+			snap, err = lp.publishLocked(lp.baseline.clone())
 		}
-		return lp.baseline.clone(), nil
-	})
+	}
+	lp.mu.Unlock()
 	if err != nil {
 		writeError(w, statusFor(err), err)
 		return
 	}
+	// Also on a no-op: the 200 still promises the baseline is what the proxy serves.
 	if err := lp.awaitServed(snap); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// mutable reports whether flag state may change now, given the current document (nil before the
+// first /start). It must be called with lp.mu held, before anything is published, so a refused
+// call leaves the state exactly as it was.
+//
+// A stopped proxy refuses: publishing would change the state, then wait out the probe timeout
+// for a proxy that cannot serve it, and answer 500 with the change already made.
+func (lp *launchpad) mutable(cur *environmentDocument) error {
+	if cur == nil {
+		return errNotStarted
+	}
+	if !lp.proxy.running() {
+		return lp.proxy.stoppedError()
+	}
+	return nil
+}
+
+// sameContent reports whether two documents would be served identically apart from their publish
+// stamps (updated_at and launchpad_revision). It compares the encoded bytes, which is what the
+// proxy fetches: JSON objects encode with sorted keys, and raw documents keep their number
+// literals, so equal content encodes equally.
+func sameContent(a, b *environmentDocument) (bool, error) {
+	ea, err := unstamped(a)
+	if err != nil {
+		return false, err
+	}
+	eb, err := unstamped(b)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(ea, eb), nil
+}
+
+// unstamped encodes doc with its publish stamps zeroed. The copy is shallow, which is safe:
+// MarshalJSON does not write to a raw document's map.
+func unstamped(doc *environmentDocument) ([]byte, error) {
+	c := *doc
+	c.UpdatedAt, c.Revision = "", 0
+	return json.Marshal(&c)
 }
 
 var (
@@ -365,7 +428,7 @@ var (
 
 func statusFor(err error) int {
 	switch {
-	case errors.Is(err, errNotStarted), errors.Is(err, errNoChangingFlag):
+	case errors.Is(err, errNotStarted), errors.Is(err, errNoChangingFlag), errors.Is(err, errProxyStopped):
 		return http.StatusConflict
 	case errors.Is(err, errUnknownConfig):
 		return http.StatusBadRequest

@@ -172,7 +172,28 @@ jobs:
           after=$(value)
           [ "$before" != "$after" ] || { echo "::error::/change did not change the served value"; exit 1; }
 
-          # POST /start reseeds: the toggle must not survive it. flagd-testbed leaks here.
+          # POST /restart is an outage, not a reset: the toggle must survive it, and it must
+          # return only once the proxy serves again.
+          curl -sf -X POST "http://$CONTROL/restart?seconds=1" >/dev/null
+          [ "$(value)" = "$after" ] || { echo "::error::/restart did not preserve flag state"; exit 1; }
+
+          # POST /reset restores the baseline without an outage, and returns once it is served.
+          curl -sf -X POST "http://$CONTROL/reset" >/dev/null
+          [ "$(value)" = "$before" ] || { echo "::error::/reset did not restore the baseline"; exit 1; }
+
+          # A /reset with nothing to reset publishes nothing: a fresh revision or updated_at is
+          # what a polling SDK reads as a configuration change, before every scenario.
+          stamps() {
+            curl -sf -H "X-Environment-Key: $KEY" "http://$PROXY/api/v1/environment-document" \
+              | jq -c '[.launchpad_revision, .updated_at]'
+          }
+          at_baseline=$(stamps)
+          curl -sf -X POST "http://$CONTROL/reset" >/dev/null
+          [ "$(stamps)" = "$at_baseline" ] \
+            || { echo "::error::/reset at the baseline republished: $at_baseline -> $(stamps)"; exit 1; }
+
+          # POST /start reseeds: a toggle must not survive it.
+          curl -sf -X POST "http://$CONTROL/change" >/dev/null
           curl -sf -X POST "http://$CONTROL/start?config=default" >/dev/null
           [ "$(value)" = "$before" ] || { echo "::error::/start did not reset flag state"; exit 1; }
 
@@ -184,6 +205,37 @@ jobs:
             || { echo "::error::/stop killed the container"; exit 1; }
           curl -sf "http://$CONTROL/healthz" >/dev/null \
             || { echo "::error::control API died with the backend"; exit 1; }
+
+          # While stopped, /change and /reset refuse at once with 409 rather than change state
+          # nobody can see and wait out the probe timeout.
+          for op in change reset; do
+            code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST "http://$CONTROL/$op")
+            [ "$code" = "409" ] || { echo "::error::/$op while stopped returned $code, want 409"; exit 1; }
+          done
+          curl -sf -X POST "http://$CONTROL/stop" >/dev/null \
+            || { echo "::error::/stop on a stopped backend failed"; exit 1; }
+
+          # A proxy that dies on its own (killed here from inside the container) must not wedge
+          # the launchpad: /stop on it succeeds and /start launches a fresh one promptly. The
+          # bracket keeps the shell's own command line from matching the pattern.
+          kill_proxy() {
+            docker exec smoke sh -c 'for p in /proc/[0-9]*; do
+              grep -q "edge-proxy-[s]erve" "$p/cmdline" 2>/dev/null && kill -9 "${p#/proc/}"; done; true'
+          }
+          curl -sf -X POST "http://$CONTROL/start?config=default" >/dev/null
+          kill_proxy
+          sleep 1
+          curl -sf -m 5 -H "X-Environment-Key: $KEY" "http://$PROXY/api/v1/flags/" >/dev/null 2>&1 \
+            && { echo "::error::backend still reachable after killing the proxy"; exit 1; }
+          curl -sf -X POST "http://$CONTROL/stop" >/dev/null \
+            || { echo "::error::/stop after the proxy died failed"; exit 1; }
+          curl -sf -m 10 -X POST "http://$CONTROL/start?config=default" >/dev/null \
+            || { echo "::error::/start did not recover from a stopped proxy"; exit 1; }
+          kill_proxy
+          sleep 1
+          curl -sf -m 10 -X POST "http://$CONTROL/start?config=default" >/dev/null \
+            || { echo "::error::/start did not recover from a killed proxy"; exit 1; }
+          [ "$(value)" = "$before" ] || { echo "::error::wrong state after recovering the proxy"; exit 1; }
 
           echo "smoke test passed"
 

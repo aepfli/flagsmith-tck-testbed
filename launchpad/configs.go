@@ -304,8 +304,8 @@ func (lp *launchpad) handleChangeFlag(w http.ResponseWriter, r *http.Request) {
 	}
 
 	snap, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
-		if cur == nil {
-			return nil, errNotStarted
+		if err := lp.mutable(cur); err != nil {
+			return nil, err
 		}
 		doc := cur.clone()
 		if !doc.setValue(name, value) {
