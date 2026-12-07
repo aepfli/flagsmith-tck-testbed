@@ -29,16 +29,14 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
-  Background:
-    Given a Flagsmith environment with "overrides-priority" configuration
-
   # --- 1. The three levels ---------------------------------------------------------------------
 
   @local @remote
   Scenario Outline: An identity override beats a segment override, which beats the environment default
     # Every identity sends tier=gold except the first, so the identities that reach the identity
     # level also match the segment -- the identity override has something to beat.
-    Given a String-flag with key "tiered-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "tiered-flag" and a default value "code-default"
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
@@ -57,7 +55,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   Scenario Outline: Each segment matches on its own
     # Control for the next scenario: without it, a mapper that dropped one segment would make
     # "the other one wins" pass for the wrong reason.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "one-segment-user" with trait "<trait>" = "<trait value>"
     Then the flag value should be "<value>"
 
@@ -77,7 +76,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # feature_segment.priority is an ordering: 0 is the strongest. priority-low-wins-flag gives
     # region-eu 0 and plan-pro 1; priority-reversed-flag swaps them, so a mapper that ignores the
     # number and takes document order fails exactly one of the two rows.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "multi-segment-user" with traits "region" = "eu" and "plan" = "pro"
     Then the flag value should be "<value>"
 
@@ -97,7 +97,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # plan-pro instead -- or a different answer per run. The document schema requires
     # feature_segment.priority to be an integer, so "missing" or null priority is not covered:
     # it is a malformed document, not a tie (the Python mapper raises on it).
-    Given a String-flag with key "priority-tie-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "priority-tie-flag" and a default value "code-default"
     When the flag is evaluated for identity "multi-segment-user" with traits "region" = "eu" and "plan" = "pro"
     # BEGIN GENERATED priority-tie
     Then the flag value should be "from-region"
@@ -111,7 +112,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # by case, and by type. Boolean `true` is left out on purpose: flagsmith-engine casts the
     # condition value to the trait's type, and every string but "false"/"False" casts to true, so
     # Boolean true EQUALs "gold". That is engine semantics (engine-test-data's ground), not mapping.
-    Given a String-flag with key "tiered-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "tiered-flag" and a default value "code-default"
     When the flag is evaluated for identity "unmatched-user" with <type> trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
@@ -127,7 +129,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
 
   @local @remote
   Scenario: A segment override is not applied when the trait is missing
-    Given a String-flag with key "tiered-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "tiered-flag" and a default value "code-default"
     When the flag is evaluated for identity "unmatched-user"
     # BEGIN GENERATED no-trait
     Then the flag value should be "environment-default"
@@ -138,7 +141,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # Environment flags. Locally the SDK evaluates the document with no identity; remotely this is
     # /api/v1/flags/, which drops trait segments outright. Either way only the environment level
     # remains. segment-multivariate-flag has no identity to bucket, so it gives its control value.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated without an identity
     Then the flag value should be "<value>"
 
@@ -160,7 +164,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # overridden-user overrides tiered-flag. With tier=gold it is also in gold-tier, whose overrides
     # must still reach every other feature; the identity override replaces one feature state, not
     # the identity's whole flag set.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "overridden-user" with trait "tier" = "gold"
     Then the flag value should be "<value>"
 
@@ -177,7 +182,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   Scenario Outline: Traits stored with an identity override are not evaluation input
     # The document stores identity_traits tier=gold for overridden-user. Evaluation uses the traits
     # the caller passes -- here none -- so gold-tier must not match.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "overridden-user"
     Then the flag value should be "<value>"
 
@@ -193,7 +199,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # Two evaluations on one client; only the second is asserted. Evaluation is a function of the
     # traits passed in this call. An SDK that caches the overridden identity's model and merges
     # each call's traits into it still sees tier=gold the second time.
-    Given a String-flag with key "companion-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "companion-flag" and a default value "code-default"
     When the flag is evaluated for identity "overridden-user" with trait "tier" = "gold"
     And the flag is evaluated for identity "overridden-user"
     # BEGIN GENERATED sticky-traits
@@ -208,7 +215,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # unchanged. enabled-by-segment-flag: disabled in the environment, gold-tier enables it, value
     # unchanged. identity-disabled-flag: overridden-user's identity override disables it.
     # The rows here are the ones where the flag ends up enabled; the next scenario has the rest.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag should be enabled
     And the flag value should be "<value>"
@@ -227,7 +235,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   Scenario Outline: An override that changes only the state, observed while disabled
     # OpenFeature: a disabled flag resolves to the caller's default with reason DISABLED, so the
     # value is not observable here -- only the state is asserted. A plain SDK reads `enabled`.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag should be disabled
 
@@ -244,7 +253,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # Plain SDK harnesses only: the configured value of a disabled flag is readable from the SDK's
     # flag object, but an OpenFeature provider must not return it. Exclude @disabled-value in an
     # OpenFeature harness.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag should be disabled
     And the disabled flag's configured value should be "<value>"
@@ -267,7 +277,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # the environment's weights, drops the segment's variants or hashes the environment feature
     # state's key lands at least one of these identities elsewhere. overridden-user's identity
     # override (which never carries variants) beats the segment.
-    Given a String-flag with key "segment-multivariate-flag" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "segment-multivariate-flag" and a default value "code-default"
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
@@ -296,7 +307,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # match. Every identity evaluates with no traits, so only the identity level can change a value.
     # "comma,user" is one identifier: a mapper that groups identifiers into a comma-joined IN value
     # instead applies its override to "comma" and to "user", and to "comma,user" not at all.
-    Given a String-flag with key "<key>" and a default value "code-default"
+    Given a Flagsmith environment with "overrides-priority" configuration
+    And a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
 
