@@ -1,0 +1,1401 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "operators",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": [
+      {
+        "id": 1100,
+        "name": "equal-premium",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "premium"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10100,
+            "featurestate_uuid": "5bc57557-0d4f-5aa8-9fbe-7278bfb7848f",
+            "feature": {
+              "id": 100,
+              "name": "equal-premium",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1101,
+        "name": "equal-5",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "level",
+                    "value": "5"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10101,
+            "featurestate_uuid": "8f7e9d9a-a7ed-51de-9865-7636ffeb33b3",
+            "feature": {
+              "id": 101,
+              "name": "equal-5",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1102,
+        "name": "equal-true",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "beta",
+                    "value": "true"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10102,
+            "featurestate_uuid": "8cea2857-f987-5aaa-8829-668751af88a3",
+            "feature": {
+              "id": 102,
+              "name": "equal-true",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1103,
+        "name": "not-equal-5",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "NOT_EQUAL",
+                    "property_": "level",
+                    "value": "5"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10103,
+            "featurestate_uuid": "b3663f92-2d91-56af-a0fd-58cd5d4d341d",
+            "feature": {
+              "id": 103,
+              "name": "not-equal-5",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1104,
+        "name": "greater-than-10",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "GREATER_THAN",
+                    "property_": "age",
+                    "value": "10"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10104,
+            "featurestate_uuid": "ac611403-3a3b-52f9-832b-63fcb9d9ef22",
+            "feature": {
+              "id": 104,
+              "name": "greater-than-10",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1105,
+        "name": "greater-than-inclusive-10",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "GREATER_THAN_INCLUSIVE",
+                    "property_": "age",
+                    "value": "10"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10105,
+            "featurestate_uuid": "6b19f505-e305-5d92-b6fd-cd838fc98af8",
+            "feature": {
+              "id": 105,
+              "name": "greater-than-inclusive-10",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1106,
+        "name": "less-than-9",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "LESS_THAN",
+                    "property_": "age",
+                    "value": "9"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10106,
+            "featurestate_uuid": "5c357ef5-0608-57c5-8cff-ba01aa18f470",
+            "feature": {
+              "id": 106,
+              "name": "less-than-9",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1107,
+        "name": "less-than-inclusive-10",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "LESS_THAN_INCLUSIVE",
+                    "property_": "age",
+                    "value": "10"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10107,
+            "featurestate_uuid": "cef2a388-a0e5-526d-a178-459489ebb1d8",
+            "feature": {
+              "id": 107,
+              "name": "less-than-inclusive-10",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1108,
+        "name": "contains-12",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "CONTAINS",
+                    "property_": "code",
+                    "value": "12"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10108,
+            "featurestate_uuid": "0347f812-7a44-5428-bfad-6b83dc1cd8b6",
+            "feature": {
+              "id": 108,
+              "name": "contains-12",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1109,
+        "name": "not-contains-12",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "NOT_CONTAINS",
+                    "property_": "code",
+                    "value": "12"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10109,
+            "featurestate_uuid": "18905017-49c5-5119-926f-c631f7cfbe16",
+            "feature": {
+              "id": 109,
+              "name": "not-contains-12",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1110,
+        "name": "regex-digits",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "REGEX",
+                    "property_": "code",
+                    "value": "^[0-9]+$"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10110,
+            "featurestate_uuid": "9271cdf0-7f37-5de3-a237-c1e0ab51a413",
+            "feature": {
+              "id": 110,
+              "name": "regex-digits",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1111,
+        "name": "regex-digit",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "REGEX",
+                    "property_": "code",
+                    "value": "[0-9]"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10111,
+            "featurestate_uuid": "196675bb-eeb2-50f1-82af-d2fefb964daa",
+            "feature": {
+              "id": 111,
+              "name": "regex-digit",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1112,
+        "name": "regex-true",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "REGEX",
+                    "property_": "beta",
+                    "value": "^true$"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10112,
+            "featurestate_uuid": "96a208ef-ddc4-5c46-900c-c735533e861f",
+            "feature": {
+              "id": 112,
+              "name": "regex-true",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1113,
+        "name": "in-5-6-7",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "IN",
+                    "property_": "level",
+                    "value": "5,6,7"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10113,
+            "featurestate_uuid": "d24de0bf-74ea-586e-98c9-ff4453f05615",
+            "feature": {
+              "id": 113,
+              "name": "in-5-6-7",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1114,
+        "name": "in-decimal",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "IN",
+                    "property_": "level",
+                    "value": "5.5,abc"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10114,
+            "featurestate_uuid": "7d5ec53b-1af4-5741-9764-279794ba52d7",
+            "feature": {
+              "id": 114,
+              "name": "in-decimal",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1115,
+        "name": "in-true-false",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "IN",
+                    "property_": "beta",
+                    "value": "true,false"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10115,
+            "featurestate_uuid": "6bdde75a-215f-5699-b757-952f8a7f88f7",
+            "feature": {
+              "id": 115,
+              "name": "in-true-false",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1116,
+        "name": "modulo-2-0",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "MODULO",
+                    "property_": "level",
+                    "value": "2|0"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10116,
+            "featurestate_uuid": "8ef8cc28-d187-5af0-be52-a3a3ccc87df9",
+            "feature": {
+              "id": 116,
+              "name": "modulo-2-0",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1117,
+        "name": "is-set-plan",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "IS_SET",
+                    "property_": "plan",
+                    "value": ""
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10117,
+            "featurestate_uuid": "ed3647fb-0a9d-5d64-a066-88a2d2b6362b",
+            "feature": {
+              "id": 117,
+              "name": "is-set-plan",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1118,
+        "name": "is-not-set-plan",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "IS_NOT_SET",
+                    "property_": "plan",
+                    "value": ""
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10118,
+            "featurestate_uuid": "6ec78124-ecc6-51b1-8384-825eaf057a2e",
+            "feature": {
+              "id": 118,
+              "name": "is-not-set-plan",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1119,
+        "name": "percentage-split-50",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "PERCENTAGE_SPLIT",
+                    "property_": null,
+                    "value": "50"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10119,
+            "featurestate_uuid": "16891e24-e932-5a92-ac0f-e520d85a0610",
+            "feature": {
+              "id": 119,
+              "name": "percentage-split-50",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1120,
+        "name": "semver-equal",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "version",
+                    "value": "1.2.3:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10120,
+            "featurestate_uuid": "d38fde95-f7e3-5e74-bba8-2be233c417f0",
+            "feature": {
+              "id": 120,
+              "name": "semver-equal",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1121,
+        "name": "semver-not-equal",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "NOT_EQUAL",
+                    "property_": "version",
+                    "value": "1.2.3:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10121,
+            "featurestate_uuid": "e45a17b2-2489-5eaa-bee7-42071721502c",
+            "feature": {
+              "id": 121,
+              "name": "semver-not-equal",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1122,
+        "name": "semver-greater-than",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "GREATER_THAN",
+                    "property_": "version",
+                    "value": "1.2.3:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10122,
+            "featurestate_uuid": "03b09eac-eb12-55e9-8394-f8c36266125f",
+            "feature": {
+              "id": 122,
+              "name": "semver-greater-than",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1123,
+        "name": "semver-greater-than-inclusive",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "GREATER_THAN_INCLUSIVE",
+                    "property_": "version",
+                    "value": "1.2.3:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10123,
+            "featurestate_uuid": "312269fe-ce32-5881-bc70-db3ab465ac62",
+            "feature": {
+              "id": 123,
+              "name": "semver-greater-than-inclusive",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1124,
+        "name": "semver-less-than",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "LESS_THAN",
+                    "property_": "version",
+                    "value": "2.0.0:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10124,
+            "featurestate_uuid": "bc1ff0ae-c317-5818-925f-86622b4ec9ac",
+            "feature": {
+              "id": 124,
+              "name": "semver-less-than",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 1125,
+        "name": "semver-less-than-inclusive",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "LESS_THAN_INCLUSIVE",
+                    "property_": "version",
+                    "value": "2.0.0:semver"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 10125,
+            "featurestate_uuid": "53f9f610-6a25-55a5-80b4-b132d1de8d00",
+            "feature": {
+              "id": 125,
+              "name": "semver-less-than-inclusive",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      }
+    ]
+  },
+  "feature_states": [
+    {
+      "django_id": 100,
+      "featurestate_uuid": "f2bd42cc-0f6c-505d-90e4-8d45b89cced3",
+      "feature": {
+        "id": 100,
+        "name": "equal-premium",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 101,
+      "featurestate_uuid": "b76d89fc-c544-50d6-8d89-d9596be2d198",
+      "feature": {
+        "id": 101,
+        "name": "equal-5",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 102,
+      "featurestate_uuid": "8a9e1587-a7ab-533d-bbe4-5bc209219af2",
+      "feature": {
+        "id": 102,
+        "name": "equal-true",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 103,
+      "featurestate_uuid": "d0dd0575-7797-559d-a875-f316ebfeae5f",
+      "feature": {
+        "id": 103,
+        "name": "not-equal-5",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 104,
+      "featurestate_uuid": "95f17c76-806d-5f68-bfb9-e2ab4251fbb7",
+      "feature": {
+        "id": 104,
+        "name": "greater-than-10",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 105,
+      "featurestate_uuid": "44f6f4d4-922f-548a-99d5-87f4743b0e5f",
+      "feature": {
+        "id": 105,
+        "name": "greater-than-inclusive-10",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 106,
+      "featurestate_uuid": "53388a1f-ffb0-5110-a204-28888ee2c911",
+      "feature": {
+        "id": 106,
+        "name": "less-than-9",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 107,
+      "featurestate_uuid": "a401c19c-5603-5ee8-a027-41d0faed4ecc",
+      "feature": {
+        "id": 107,
+        "name": "less-than-inclusive-10",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 108,
+      "featurestate_uuid": "3947586e-30d2-5cf8-a55e-90bca7023c72",
+      "feature": {
+        "id": 108,
+        "name": "contains-12",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 109,
+      "featurestate_uuid": "a0a751f6-ecde-5c4e-be96-552594f1fa87",
+      "feature": {
+        "id": 109,
+        "name": "not-contains-12",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 110,
+      "featurestate_uuid": "036a998e-c7bb-5bca-8bb7-2cf3b729da42",
+      "feature": {
+        "id": 110,
+        "name": "regex-digits",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 111,
+      "featurestate_uuid": "9d06939c-d16e-5790-8c7c-50cafb567395",
+      "feature": {
+        "id": 111,
+        "name": "regex-digit",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 112,
+      "featurestate_uuid": "01ff5463-888e-57c4-a887-e8cf70a79797",
+      "feature": {
+        "id": 112,
+        "name": "regex-true",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 113,
+      "featurestate_uuid": "b02d2947-db6b-56f0-b6a2-f9689cbd2f4c",
+      "feature": {
+        "id": 113,
+        "name": "in-5-6-7",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 114,
+      "featurestate_uuid": "4236cbce-24e5-57f6-897d-1ff5de47a58b",
+      "feature": {
+        "id": 114,
+        "name": "in-decimal",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 115,
+      "featurestate_uuid": "74e889f4-ccbf-5e5d-a5e2-8d8824d546fc",
+      "feature": {
+        "id": 115,
+        "name": "in-true-false",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 116,
+      "featurestate_uuid": "64eb8dc7-d274-52fa-8953-2f8755a4e5d7",
+      "feature": {
+        "id": 116,
+        "name": "modulo-2-0",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 117,
+      "featurestate_uuid": "b113a337-11c8-5a3c-9e34-4c35eda8a362",
+      "feature": {
+        "id": 117,
+        "name": "is-set-plan",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 118,
+      "featurestate_uuid": "034889e4-6349-5b4f-adc4-05bdf1cd3530",
+      "feature": {
+        "id": 118,
+        "name": "is-not-set-plan",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 119,
+      "featurestate_uuid": "f597591c-0c5b-5bf0-9bf0-013f9b1816ef",
+      "feature": {
+        "id": 119,
+        "name": "percentage-split-50",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 120,
+      "featurestate_uuid": "f5d3714b-f3a1-5752-89dc-ea9f9ddc4ad9",
+      "feature": {
+        "id": 120,
+        "name": "semver-equal",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 121,
+      "featurestate_uuid": "aae6e9a2-5694-5690-bbca-3bea96032726",
+      "feature": {
+        "id": 121,
+        "name": "semver-not-equal",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 122,
+      "featurestate_uuid": "66766955-0a50-528d-bea0-b22fcdce791e",
+      "feature": {
+        "id": 122,
+        "name": "semver-greater-than",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 123,
+      "featurestate_uuid": "4d2e9dcb-517b-5a7a-830d-17a109edc9b2",
+      "feature": {
+        "id": 123,
+        "name": "semver-greater-than-inclusive",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 124,
+      "featurestate_uuid": "4fc72478-7179-5ab8-994d-7a29e1313139",
+      "feature": {
+        "id": 124,
+        "name": "semver-less-than",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 125,
+      "featurestate_uuid": "243be0d7-cb60-5079-b948-968baad4b34c",
+      "feature": {
+        "id": 125,
+        "name": "semver-less-than-inclusive",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": [],
+  "updated_at": "2026-12-07T00:00:00.000000+00:00"
+}
