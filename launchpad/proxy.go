@@ -5,8 +5,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,8 +27,15 @@ const (
 )
 
 type edgeProxy struct {
-	mu  sync.Mutex
+	mu sync.Mutex
+	// cmd is the running proxy process, or nil when none is running. The reaper started by start
+	// clears it when the process exits, whoever ended it, so a proxy that dies on its own is seen
+	// as stopped rather than as running forever.
 	cmd *exec.Cmd
+	// exited is closed by the reaper once cmd has exited and been waited for.
+	exited chan struct{}
+	// lastExit describes how the most recent process ended, for error messages.
+	lastExit string
 
 	// baseURL is where the proxy serves its API, configPath where its config.json is rendered,
 	// and newCmd builds the process to supervise. All three are fields rather than constants so
@@ -98,13 +107,30 @@ func (p *edgeProxy) writeConfig() error {
 	return os.WriteFile(p.configPath, b, 0o644)
 }
 
+// errProxyStopped reports that the Edge Proxy process is not running, either because /stop ended
+// it or because it exited on its own.
+var errProxyStopped = errors.New("backend stopped: call /start")
+
+// running reports whether the proxy process is alive. It turns false as soon as the process exits,
+// including when it dies on its own.
 func (p *edgeProxy) running() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.cmd != nil && p.cmd.Process != nil
+	return p.cmd != nil
 }
 
-// start launches the proxy. It does NOT wait for readiness; callers use awaitRevision for that.
+// stoppedError is errProxyStopped, with how the last process ended when it ended on its own.
+func (p *edgeProxy) stoppedError() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.lastExit != "" {
+		return fmt.Errorf("%w (edge proxy %s)", errProxyStopped, p.lastExit)
+	}
+	return errProxyStopped
+}
+
+// start launches the proxy unless it is already running. It does NOT wait for readiness; callers
+// use awaitRevision for that.
 func (p *edgeProxy) start() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -117,34 +143,56 @@ func (p *edgeProxy) start() error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting %s: %w", cmd.Path, err)
 	}
-	p.cmd = cmd
-	go func() { _ = cmd.Wait() }() // reap; launchpad is PID 1
+	exited := make(chan struct{})
+	p.cmd, p.exited, p.lastExit = cmd, exited, ""
+	go p.reap(cmd, exited) // launchpad is PID 1
 	return nil
 }
 
-// stop kills the proxy process. The container keeps running -- the control API is explicit that
-// simulating an outage MUST NOT stop the container, because dynamically mapped host ports do not
-// survive it.
+// reap waits for cmd to exit and records it. If cmd is still the current process, nobody asked it
+// to stop: the proxy died on its own (crashed, failed to bind, was killed from outside). Clearing
+// p.cmd then is what lets the next /start launch a fresh one instead of waiting on a dead one.
+func (p *edgeProxy) reap(cmd *exec.Cmd, exited chan struct{}) {
+	err := cmd.Wait()
+	status := "exited: status 0"
+	if err != nil {
+		status = "exited: " + err.Error()
+	}
+	p.mu.Lock()
+	if p.cmd == cmd {
+		p.cmd = nil
+		p.lastExit = status
+		log.Printf("edge proxy %s without a /stop; the next /start launches a new one", status)
+	}
+	p.mu.Unlock()
+	close(exited)
+}
+
+// stop kills the proxy process and waits until it has exited. Stopping a proxy that is not running
+// -- never started, already stopped, or dead on its own -- succeeds, as the control API requires.
+//
+// The container keeps running: the control API is explicit that simulating an outage MUST NOT
+// stop the container, because dynamically mapped host ports do not survive it.
 func (p *edgeProxy) stop() error {
 	p.mu.Lock()
-	cmd := p.cmd
+	cmd, exited := p.cmd, p.exited
 	p.cmd = nil
 	p.mu.Unlock()
-	if cmd == nil || cmd.Process == nil {
+	if cmd == nil {
 		return nil
 	}
-	if err := cmd.Process.Kill(); err != nil {
+	// The process may exit between taking it and killing it; that is a stop that already happened.
+	if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return err
 	}
-	// Wait for the port to actually be released, otherwise a fast /restart re-binds too early.
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if _, err := p.servedRevision(); err != nil {
-			return nil
-		}
-		time.Sleep(probeInterval)
+	// Wait for the reaper, so the process is gone and its port released before /restart or /start
+	// launches the next one.
+	select {
+	case <-exited:
+		return nil
+	case <-time.After(5 * time.Second):
+		return fmt.Errorf("edge proxy (pid %d) did not exit within 5s of SIGKILL", cmd.Process.Pid)
 	}
-	return nil
 }
 
 // servedRevision asks the proxy which document it holds: GET /api/v1/environment-document returns
@@ -208,6 +256,12 @@ func (p *edgeProxy) awaitRevision(want uint64, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	var last error
 	for {
+		// A proxy that has exited will never serve anything; say so now rather than in 30s. %v, not
+		// %w: a proxy dying while an endpoint waits on it is a server failure (500), not the
+		// caller's mistake that errProxyStopped maps to (409).
+		if !p.running() {
+			return fmt.Errorf("edge proxy did not serve document revision %d: %v", want, p.stoppedError())
+		}
 		got, err := p.servedRevision()
 		switch {
 		case err != nil:

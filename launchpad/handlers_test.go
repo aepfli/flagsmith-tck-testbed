@@ -167,12 +167,8 @@ func TestResetRestoresBaseline(t *testing.T) {
 		t.Errorf("/reset did not restore the baseline feature states")
 	}
 
-	// /reset of an unchanged state still publishes, and still waits.
-	rev := tb.revision()
+	// /reset of an unchanged state publishes nothing (TestResetAtBaselineDoesNotRepublish).
 	mustPost(t, tb, "/reset")
-	if got, _ := tb.lp.proxy.servedRevision(); got != rev+1 {
-		t.Errorf("proxy serves revision %d after /reset, want %d", got, rev+1)
-	}
 
 	// /change still toggles from the baseline after a reset.
 	mustPost(t, tb, "/change")
