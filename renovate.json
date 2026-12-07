@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>Flagsmith/renovate-config:security-only"],
+  "packageRules": [
+    {
+      "description": "The testbed exists to test providers against the current Edge Proxy, so track its releases, not only security fixes. Tag and digest are bumped together.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["flagsmith/edge-proxy"],
+      "enabled": true,
+      "pinDigests": true,
+      "semanticCommitType": "feat",
+      "commitMessageTopic": "Flagsmith Edge Proxy"
+    },
+    {
+      "description": "Keep the launchpad's Go builder on a supported release. The builder image and the go directive in launchpad/go.mod move together.",
+      "matchPackageNames": ["golang", "go"],
+      "matchDatasources": ["docker", "golang-version"],
+      "matchUpdateTypes": ["major", "minor", "digest"],
+      "enabled": true,
+      "pinDigests": true,
+      "groupName": "Go toolchain"
+    },
+    {
+      "description": "Keep the SHA-pinned actions current, batched to one PR a month.",
+      "matchManagers": ["github-actions"],
+      "enabled": true,
+      "groupName": "GitHub Actions",
+      "schedule": ["* * 1 * *"]
+    }
+  ]
+}

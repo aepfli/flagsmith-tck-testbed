@@ -1,0 +1,202 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "provider-tck",
+  "allow_client_traits": true,
+  "hide_sensitive_data": false,
+  "hide_disabled_flags": null,
+  "use_identity_composite_key_for_hashing": true,
+  "use_identity_overrides_in_local_eval": true,
+  "updated_at": "2026-01-01T00:00:00.000000Z",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "enable_realtime_updates": false,
+    "server_key_only_feature_ids": [],
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": [
+      {
+        "id": 201,
+        "name": "half-of-identities",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ANY",
+                "conditions": [
+                  {
+                    "operator": "PERCENTAGE_SPLIT",
+                    "property_": null,
+                    "value": "50"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 301,
+            "featurestate_uuid": "00000000-0000-4000-8000-000000000301",
+            "feature": {
+              "id": 2,
+              "name": "split-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "inside-split",
+            "feature_segment": {
+              "priority": 1
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 202,
+        "name": "beta-testers",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "tier",
+                    "value": "beta"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 302,
+            "featurestate_uuid": "00000000-0000-4000-8000-000000000302",
+            "feature": {
+              "id": 3,
+              "name": "segment-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "beta",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      }
+    ]
+  },
+  "feature_states": [
+    {
+      "django_id": 101,
+      "featurestate_uuid": "00000000-0000-4000-8000-000000000101",
+      "feature": {
+        "id": 1,
+        "name": "multivariate-flag",
+        "type": "MULTIVARIATE"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 1001,
+          "mv_fs_value_uuid": "00000000-0000-4000-8000-000000001001",
+          "percentage_allocation": 20,
+          "multivariate_feature_option": {
+            "id": 501,
+            "value": "variant-a"
+          }
+        },
+        {
+          "id": 1002,
+          "mv_fs_value_uuid": "00000000-0000-4000-8000-000000001002",
+          "percentage_allocation": 30,
+          "multivariate_feature_option": {
+            "id": 502,
+            "value": "variant-b"
+          }
+        },
+        {
+          "id": 1003,
+          "mv_fs_value_uuid": "00000000-0000-4000-8000-000000001003",
+          "percentage_allocation": 40,
+          "multivariate_feature_option": {
+            "id": 503,
+            "value": "variant-c"
+          }
+        }
+      ]
+    },
+    {
+      "django_id": 102,
+      "featurestate_uuid": "00000000-0000-4000-8000-000000000102",
+      "feature": {
+        "id": 2,
+        "name": "split-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "outside-split",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 103,
+      "featurestate_uuid": "00000000-0000-4000-8000-000000000103",
+      "feature": {
+        "id": 3,
+        "name": "segment-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "everyone",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": [
+    {
+      "identifier": "overridden-identity",
+      "identity_uuid": "00000000-0000-4000-8000-000000009001",
+      "django_id": null,
+      "created_date": "2026-01-01T00:00:00.000000Z",
+      "environment_api_key": "provider-tck-client-key",
+      "composite_key": "provider-tck-client-key_overridden-identity",
+      "identity_traits": [],
+      "identity_features": [
+        {
+          "django_id": null,
+          "featurestate_uuid": "00000000-0000-4000-8000-000000009101",
+          "feature": {
+            "id": 1,
+            "name": "multivariate-flag",
+            "type": "MULTIVARIATE"
+          },
+          "enabled": true,
+          "feature_state_value": "identity-override",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        }
+      ]
+    }
+  ]
+}

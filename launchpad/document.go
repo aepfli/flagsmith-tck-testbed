@@ -88,6 +88,18 @@ type environmentDocument struct {
 	FeatureStates     []*featureState     `json:"feature_states"`
 	IdentityOverrides []*identityOverride `json:"identity_overrides"`
 	UpdatedAt         string              `json:"updated_at"`
+
+	// Revision is the launchpad's own stamp, not part of Flagsmith's schema: a counter that
+	// increases with every published document. The Edge Proxy stores the fetched document as
+	// parsed JSON and serves it back verbatim from GET /api/v1/environment-document, so this field
+	// is how the launchpad tells which document the proxy has loaded. SDKs ignore unknown fields,
+	// as they must for the many fields the real API sends that their models do not declare.
+	Revision uint64 `json:"launchpad_revision"`
+
+	// raw, when set, is a hand-written environment document served verbatim instead of the
+	// fields above, apart from UpdatedAt and Revision, which MarshalJSON lays over it (configs.go).
+	// value, setValue and clone delegate to it.
+	raw map[string]any
 }
 
 // translateValue maps a canonical variant value onto what Flagsmith can actually store in
@@ -207,7 +219,8 @@ func targetingKeyRule(raw json.RawMessage) (identifier, variant string, err erro
 // disabled flag, so seeding boolean-zero-flag as `enabled: false` would not resolve to `false` --
 // it would resolve to whatever default the scenario passed in, and the falsy-value scenario exists
 // precisely to catch that. Ordinary boolean flags are therefore modelled as feature_state_value,
-// not as Flagsmith's enabled state. See FINDINGS.md #3.
+// not as Flagsmith's enabled state. (The Go provider's resolveFlag returns the default with
+// reason DISABLED and no error code whenever !Enabled.)
 //
 // The `disabled-*` flags are the deliberate exception: they exist to assert the disabled behaviour
 // itself, so for them the enabled state IS the thing under test.
@@ -318,13 +331,15 @@ func timestamp() string {
 	return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z07:00")
 }
 
-// setValue replaces one flag's feature_state_value and bumps updated_at, which is what the Edge
-// Proxy's If-Modified-Since handling keys off.
+// setValue replaces one flag's feature_state_value. It mutates d, so call it only on a document
+// that has not been published (a fresh clone); publishing stamps updated_at.
 func (d *environmentDocument) setValue(name string, value any) bool {
+	if d.raw != nil {
+		return d.rawSetValue(name, value)
+	}
 	for _, fs := range d.FeatureStates {
 		if fs.Feature.Name == name {
 			fs.Value = value
-			d.UpdatedAt = timestamp()
 			return true
 		}
 	}
@@ -332,6 +347,9 @@ func (d *environmentDocument) setValue(name string, value any) bool {
 }
 
 func (d *environmentDocument) value(name string) (any, bool) {
+	if d.raw != nil {
+		return d.rawValue(name)
+	}
 	for _, fs := range d.FeatureStates {
 		if fs.Feature.Name == name {
 			return fs.Value, true
@@ -340,9 +358,21 @@ func (d *environmentDocument) value(name string) (any, bool) {
 	return nil, false
 }
 
+// clone returns a deep copy. It decodes with UseNumber so integer values survive exactly: a plain
+// round trip through `any` would turn them into float64 and lose precision above 2^53.
 func (d *environmentDocument) clone() *environmentDocument {
-	b, _ := json.Marshal(d)
+	if d.raw != nil {
+		return d.rawClone()
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		panic(fmt.Sprintf("cloning environment document: %v", err)) // only plain JSON values in here
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
 	var c environmentDocument
-	_ = json.Unmarshal(b, &c)
+	if err := dec.Decode(&c); err != nil {
+		panic(fmt.Sprintf("cloning environment document: %v", err))
+	}
 	return &c
 }

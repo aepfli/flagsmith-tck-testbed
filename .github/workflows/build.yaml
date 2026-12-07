@@ -3,14 +3,25 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Releases are cut by release-please.yaml, which calls this workflow with the release tag. A tag
+  # pushed with the default token does not trigger workflows, so there is no `push: tags` trigger.
+  workflow_call:
+    inputs:
+      release-tag:
+        description: Git tag to build and publish as a release, e.g. v0.2.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
   build:
@@ -20,40 +31,40 @@ jobs:
       packages: write
 
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      # Pull requests build but do not push: a fork PR has no write token, and a testbed image
-      # tagged from an unreviewed branch is exactly the sort of thing an adoption would then pull
-      # in CI without noticing.
-      - name: Log in to ghcr.io
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ inputs.release-tag || github.ref }}
 
-      - name: Derive tags
-        id: meta
-        uses: docker/metadata-action@v5
+      # The launchpad's unit tests come before any image is built: they cover the control API
+      # contract and the copy-on-write publish path against a fake proxy, so a regression fails
+      # here in seconds instead of in the smoke test. They read ../flags/canonical-flags.json and
+      # supervise `sleep` as a stand-in for the Edge Proxy, both of which the runner provides.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=long
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+          go-version-file: launchpad/go.mod
+          # No dependencies, so no go.sum to key a cache on.
+          cache: false
 
-      - name: Build and push
-        uses: docker/build-push-action@v6
+      - name: Vet the launchpad
+        working-directory: launchpad
+        run: go vet ./...
+
+      - name: Test the launchpad
+        working-directory: launchpad
+        run: go test -race ./...
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      # The smoke test runs against a native build loaded into the local daemon. It comes before
+      # the multi-arch push, so an image that fails it is never published.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          tags: testbed:smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -63,7 +74,6 @@ jobs:
       - name: Smoke test the image
         run: |
           set -euo pipefail
-          docker build -t testbed:smoke .
           docker run -d --name smoke -P testbed:smoke
           trap 'docker logs smoke || true; docker rm -f smoke || true' EXIT
 
@@ -79,7 +89,7 @@ jobs:
           #
           # POST /start is the endpoint that carries the guarantee: it must not return until the
           # seeded flag state is actually being served. Use it, and in doing so test it.
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -sf "http://$CONTROL/healthz" >/dev/null; then break; fi
             sleep 1
           done
@@ -166,3 +176,42 @@ jobs:
             || { echo "::error::control API died with the backend"; exit 1; }
 
           echo "smoke test passed"
+
+      # Pull requests build every platform but do not push: a fork PR has no write token, and a
+      # testbed image tagged from an unreviewed branch is exactly the sort of thing an adoption
+      # would then pull in CI without noticing.
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # main publishes :main and :sha-<sha>. A release publishes :X.Y.Z, :X.Y and :latest, so
+      # :latest is always the newest release rather than whatever main is at. Image tags carry no
+      # `v`, matching the 0.1.0 image already published; the git tags do.
+      - name: Derive tags
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch,enable=${{ inputs.release-tag == '' }}
+            type=sha,format=long
+            type=ref,event=pr
+            type=semver,pattern={{version}},value=${{ inputs.release-tag }},enable=${{ inputs.release-tag != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.release-tag }},enable=${{ inputs.release-tag != '' }}
+            type=raw,value=latest,enable=${{ inputs.release-tag != '' && !contains(inputs.release-tag, '-') }}
+
+      - name: Build and push (${{ env.PLATFORMS }})
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

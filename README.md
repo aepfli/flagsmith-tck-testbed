@@ -1,109 +1,315 @@
 # flagsmith-tck-testbed
 
-A backend for the OpenFeature provider conformance suite (TCK,
-[open-feature/spec#417](https://github.com/open-feature/spec/issues/417), Appendix F), standing in
-for Flagsmith, built on the Flagsmith **Edge Proxy**. Image `ghcr.io/aepfli/flagsmith-tck-testbed`. Scratch repo, no permanent home yet.
+A Flagsmith backend for the OpenFeature **provider conformance suite** (the provider TCK). It runs
+the real Flagsmith [Edge Proxy](https://github.com/Flagsmith/edge-proxy) and exposes the HTTP
+control API the TCK drives, so every OpenFeature Flagsmith provider can be tested against the same
+known flag state.
 
-> **Fake the config source, never the evaluation.** The Edge Proxy runs Flagsmith's own
-> `flag_engine` over a real environment document; only the *delivery* of that document is synthetic
-> — a launchpad serves `GET /api/v1/environment-document/` in place of the Flagsmith API, and the
-> TCK's control API alongside it.
+Image: `ghcr.io/flagsmith/flagsmith-tck-testbed`
+
+> Version 0.1.0 was published as `ghcr.io/aepfli/flagsmith-tck-testbed`, before the repository
+> moved to the Flagsmith organisation. Use the `ghcr.io/flagsmith/...` name for anything newer.
+
+## Background: what the provider TCK is
+
+[OpenFeature](https://openfeature.dev) is a vendor-neutral feature-flag API. Each vendor ships a
+*provider* per language (for Flagsmith: Go, Java, JS, Python and others) that maps OpenFeature
+calls onto the vendor's SDK. The providers are written by different people at different times, and
+nothing checks that they behave the same way.
+
+The provider TCK ([open-feature/spec#417](https://github.com/open-feature/spec/issues/417)) is that
+check. It is a set of Gherkin scenarios, a canonical flag set and a control API, all shipped in the
+spec repository under
+[`specification/assets/provider-tck/`](https://github.com/open-feature/spec/tree/main/specification/assets/provider-tck).
+Each language's provider runs the scenarios against a real backend that serves the canonical flags.
+The normative description is Appendix F, which is still under review in
+[open-feature/spec#439](https://github.com/open-feature/spec/pull/439).
+
+The scenarios need a backend they can drive: seed a known flag set, change a flag, take the backend
+down and bring it back. A production Flagsmith project cannot do that on demand. This repository
+provides one that can, as a single container.
+
+### Fake the config source, never the evaluation
+
+The provider under test talks to an unmodified Edge Proxy, which runs Flagsmith's own `flag_engine`
+over a real environment document. Only the *delivery* of that document is synthetic. A small Go
+program, the **launchpad**, stands in for the Flagsmith API: it serves
+`GET /api/v1/environment-document/`, which the Edge Proxy polls, and the TCK control API next to it.
+If the testbed faked evaluation, the suite would test the fake. Because only the config source is
+faked, it tests the real engine and the real wire format.
 
 ## How it works
 
-The launchpad is PID 1 and listens on `:8080`. It serves the TCK control API and
-`GET /api/v1/environment-document/`. It supervises the Edge Proxy on `:8000`, which polls that
-document in place of the Flagsmith API. Providers talk to the proxy.
-
-## Run it
-
-```bash
-docker run -d -P ghcr.io/aepfli/flagsmith-tck-testbed:latest
+```
+ provider under test ──► Edge Proxy :8000 ──polls──► launchpad :8080 ◄── TCK control API
+                         (real flag_engine)          (environment document,
+                                                      /start /stop /change ...)
 ```
 
-Boots into the `default` configuration, so it serves the canonical set without an explicit `/start`.
+The launchpad is PID 1. It renders the Edge Proxy's `config.json`, starts the proxy as a child
+process (`edge-proxy-serve`) and supervises it, so `POST /stop` kills the backend without stopping
+the container. That matters because dynamically mapped host ports do not survive a container
+restart.
+
+On boot it loads the `default` configuration, so the container serves the canonical flag set
+without an explicit `/start`.
+
+## Quickstart
+
+Pin a released version. `:latest` is the newest release; `:main` and `:sha-<commit>` are built
+from the tip of `main`.
 
 ```bash
+docker run -d --name flagsmith-tck -P ghcr.io/flagsmith/flagsmith-tck-testbed:<version>
+
+PROXY=$(docker port flagsmith-tck 8000/tcp | head -1)
+CONTROL=$(docker port flagsmith-tck 8080/tcp | head -1)
+
+# evaluate a flag through the Edge Proxy
 curl -H "X-Environment-Key: ser.provider-tck-server-key" \
-     "http://localhost:<8000>/api/v1/flags/?feature=boolean-flag"
-curl -X POST "http://localhost:<8080>/change"
+     "http://$PROXY/api/v1/flags/?feature=boolean-flag"
+
+# flip changing-flag through the control API
+curl -X POST "http://$CONTROL/change"
 ```
 
-Adoptions point a compose file at it and let the TCK own the stack. Ports are never pinned.
+Or use the compose file in this repository, which runs the published image at the release the
+checkout belongs to (override with `IMAGE` and `VERSION`, e.g. `VERSION=main`):
+
+```bash
+docker compose up -d
+docker compose port flagsmith 8000
+docker compose port flagsmith 8080
+```
+
+To build the image from your checkout instead, layer the build override on top. The result is
+tagged `flagsmith-testbed:dev`, so it cannot be mistaken for a published image:
+
+```bash
+docker compose -f docker-compose.yaml -f docker-compose.build.yaml up --build
+```
+
+Ports are never pinned: the TCK reads the mapped ports from the container, so parallel runs do not
+collide.
+
+## Connecting a provider
 
 | | |
 | --- | --- |
 | Evaluation URL | `http://<host>:<mapped 8000>/api/v1/` |
 | Control API | `http://<host>:<mapped 8080>` |
-| Server-side key | `ser.provider-tck-server-key` |
-| Client-side key | `provider-tck-client-key` |
+| Server-side environment key | `ser.provider-tck-server-key` |
+| Client-side environment key | `provider-tck-client-key` |
 
-The keys are fixed because the control API has no way to hand connection parameters to a provider
-([FINDINGS.md](FINDINGS.md) #1).
+The keys are fixed because the control API has no way to hand connection parameters to a provider:
+`POST /start` returns an empty `200`.
 
-## What it serves
+## Control API
 
-**Edge Proxy** (`:8000`) — `GET /api/v1/flags/`, `GET|POST /api/v1/identities/`,
-`GET /api/v1/environment-document`, `/proxy/health{,/liveness,/readiness}`. `missing-flag` 404s,
-which is what `FLAG_NOT_FOUND` rests on.
+Served by the launchpad on `:8080`. The contract is
+[`control-api.yaml`](https://github.com/open-feature/spec/blob/main/specification/assets/provider-tck/openapi/control-api.yaml)
+in the spec repository; this table describes how this testbed implements it.
 
-**Launchpad** (`:8080`) — `POST /start /stop /restart /change /reset`, `GET /healthz`.
-
-| Op | Behaviour |
+| Endpoint | Behaviour |
 | --- | --- |
-| `/start?config=` | rebuild from the canonical set, **probe a real evaluation before returning** |
-| `/stop` | kill the proxy; container and control API stay up |
-| `/restart?seconds=` | kill, sleep, restart; **flag state preserved** |
-| `/change` | flip `changing-flag`, poll until served |
-| `/reset` | restore baseline, **no process restart** |
+| `POST /start?config=<name>` | Loads the named configuration (default `default`, the canonical set; see [Configurations](#configurations)), starts the proxy if needed, and returns only once the proxy serves the new document. Unknown or malformed name: `400`, listing the available configurations. |
+| `POST /stop` | Kills the Edge Proxy. The container and the control API stay up. |
+| `POST /restart?seconds=<n>` | Kills the proxy, waits `n` seconds (default 5), starts it again and waits until it serves. Flag state is preserved. A non-integer or negative `n`: `400`. |
+| `POST /change` | Toggles `changing-flag` between `foo` and `bar` and returns once the new value is served. `409` if the current configuration has no `changing-flag`. |
+| `POST /change?flag=<name>&value=<JSON literal>` | Sets one flag's environment-level `feature_state_value` and returns once it is served. Segment and identity overrides of the flag are left alone. Missing or malformed `flag` or `value`: `400`. No environment-level state for the flag: `404`. |
+| `POST /reset` | Restores the configuration last started, without restarting the proxy. |
+| `GET /healthz` | `200` with `{"status":"ok"}` while the control API is up. |
 
-Two things that look like bugs and are not:
+Every control endpoint is `POST`; any other method gets `405`. `/change`, `/reset` and `/restart`
+answer `409` before the first `/start`. Errors use the control API's `Error` schema,
+`{"message": "..."}`.
 
-- **`/healthz` reports the control API, not the backend.** The backend is deliberately unhealthy
-  during an outage scenario while the control API must stay reachable. `POST /start` is the call
-  that carries the readiness guarantee.
-- **`/start` genuinely resets.** It rebuilds the document from the canonical source, so a `/change`
-  cannot leak across scenarios.
+`value` is a JSON literal, so it carries its type, and strings need their quotes URL-encoded:
+
+```bash
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=%22on%22"  # the string "on"
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=42"        # the integer 42
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=true"      # the boolean true
+```
+
+Two behaviours look like bugs and are not:
+
+- **`/healthz` reports the control API, not the backend.** During an outage scenario the backend is
+  down on purpose, and the control API must stay reachable to end it. `POST /start` is the call that
+  carries the readiness guarantee.
+- **`/start` genuinely resets.** It rebuilds the document from the configuration's source, so a
+  `/change` cannot leak into the next scenario.
+
+### How the launchpad knows the proxy has caught up
+
+A `200` from `/start`, `/change`, `/reset` or `/restart` promises that the very next evaluation sees
+the new state. The launchpad never edits a published document: each change builds a new one,
+numbers it, and stamps it with a top-level `launchpad_revision` (a counter that only goes up) and a
+fresh `updated_at`. The endpoint then polls the proxy's `GET /api/v1/environment-document`, which
+returns the document the proxy evaluates against, until it carries that revision or a later one,
+and checks that `GET /api/v1/flags/` answers. It gives up with a `500` after 30 seconds.
+
+`launchpad_revision` is not part of Flagsmith's schema. The SDKs ignore it, as they ignore the other
+fields the real API sends that their models do not declare.
+
+The launchpad also serves `GET /api/v1/environment-document/` on `:8080`. That endpoint is for the
+Edge Proxy, not for providers.
+
+### What the Edge Proxy serves
+
+On `:8000`, the standard Edge Proxy endpoints: `GET /api/v1/flags/`, `GET|POST /api/v1/identities/`,
+`GET /api/v1/environment-document`, and `/proxy/health`, `/proxy/health/liveness`,
+`/proxy/health/readiness`. `missing-flag` returns `404`, which the `FLAG_NOT_FOUND` scenario relies on.
+
+## Configuration
+
+The launchpad takes command-line flags. The image's defaults are what the TCK expects, so adoptions
+normally change nothing.
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `-port` | `8080` | control API port |
+| `-flags` | `/flags/canonical-flags.json` | canonical flag set, used by the `default` configuration |
+| `-configs` | `/configs` | directory of named configurations: `/start?config=foo` serves `/configs/foo.json` (see [Configurations](#configurations)) |
+| `-poll` | `1` | Edge Proxy `api_poll_frequency_seconds` |
+
+The Edge Proxy itself always listens on `:8000`, with endpoint caches disabled.
+
+## Configurations
+
+`/start?config=default` (or no `config`) serves the canonical flag set, translated as described in
+[Flag translation](#flag-translation). Any other name loads `<configs>/<name>.json`, which must be a
+Flagsmith **environment document**, the payload the real API serves from
+`GET /api/v1/environment-document/`. These are for Flagsmith behaviour the canonical set cannot
+express: multivariate weights, percentage splits, segment overrides and their priority, identity
+overrides. [`launchpad/configs/multivariate-segments.json`](launchpad/configs/multivariate-segments.json)
+is a worked example.
+
+The document is served **verbatim**, apart from two top-level fields the launchpad sets on every
+publish: `updated_at` and `launchpad_revision`. Unknown fields pass through untouched and numbers
+keep their literal form.
+
+Names are letters, digits, `_` and `-`, and resolve only inside the configs directory, so a name
+cannot reach any other file. The launchpad checks only what the proxy needs to read the document at
+all: `api_key`, `name`, `project.segments`, and the shape of each feature state. A document that
+fails them makes `/start` answer `500` with the reason.
+
+### Writing an environment document
+
+The launchpad does not check these rules. A document that breaks them can load without complaint
+and still evaluate wrongly, or fail only in an SDK's local evaluation.
+
+- **`api_key` must be `provider-tck-client-key`.** The launchpad does not rewrite it, because it is
+  evaluation input: the engine hashes `<api_key>_<identifier>` for multivariate and percentage-split
+  bucketing.
+- **Condition values are strings**, whatever they compare: `"value": "50"` for a 50% split,
+  `"value": "3"` for a numeric trait.
+- **Dates are RFC 3339 with a timezone**, e.g. `2026-01-01T00:00:00.000000Z`. Python accepts a naive
+  timestamp; the Go engine does not.
+- **No unknown top-level keys**, such as a `$comment`. Keep notes out of the document; the only
+  top-level field outside Flagsmith's schema should be the `launchpad_revision` the launchpad adds.
+- **`PERCENTAGE_SPLIT` conditions carry `"property_": null`.**
+- **Test segments with identity evaluation.** The proxy's `GET /api/v1/flags/` evaluates the
+  environment without an identity, so it ignores trait and percentage-split segments altogether.
+  Use `GET /api/v1/identities/?identifier=<id>` (with traits via `POST /api/v1/identities/`), or
+  local evaluation with an identity.
 
 ## Flag translation
 
-`flags/canonical-flags.json` is a verbatim copy of the spec asset; `launchpad/document.go` turns it
-into an environment document (schema verified against `flagsmith-go-client@main`).
+[`flags/canonical-flags.json`](flags/canonical-flags.json) is the spec's canonical flag set, in
+flagd's flag-definition format. [`launchpad/document.go`](launchpad/document.go) turns it into a
+Flagsmith environment document.
 
-`feature_state_value` is natively **boolean, integer or string** — no float type, no object type —
-so those are seeded as text, which is what the providers expect. `state` maps onto `enabled`, which
-is an unusually direct fit. Two subtleties:
-
-- The canonical set is decoded with `UseNumber`, so `10.0` stays distinct from `10`; otherwise
-  `integral-float-flag` would seed as an integer and the lossless-coercion scenario would pass
+- `feature_state_value` is natively boolean, integer or string. Flagsmith has no float or object
+  type, so floats and objects are seeded as strings, which is what the providers expect.
+- `state` maps onto `enabled`. The four `disabled-*` flags are served disabled with their values
+  intact. Everything else is enabled, and booleans are modelled as values: a disabled flag resolves
+  to the caller's default, which would defeat the falsy-value scenarios.
+- The flag set is decoded with `UseNumber`, so `10.0` stays distinct from `10`. Otherwise
+  `integral-float-flag` would be seeded as an integer and the lossless-coercion scenario would pass
   without coercing anything.
-- Everything except the four `disabled-*` flags is enabled, and ordinary booleans are modelled as
-  values — a disabled flag resolves to the *caller's* default, which would silently defeat the
-  falsy-value scenarios.
+- `targeting-key-flag` is seeded as an **identity override**, because a targeting key is a Flagsmith
+  identifier. Segments would be the wrong tool: they match on traits, and the canonical rule has none.
 
-`targeting-key-flag` is seeded as an **identity override**: a targeting key *is* a Flagsmith
-identifier. Segments would be wrong — they match on traits, and the canonical rule has none.
+## Who uses it
 
-## Adopting it
+These provider repositories run the TCK against this image (all pull requests are open at the time
+of writing):
 
-Point the provider's TCK compose file at the image, use the fixed server-side key, and let the TCK
-own the stack. The language TCKs show how:
-[java-sdk-contrib#1849](https://github.com/open-feature/java-sdk-contrib/pull/1849),
-[go-sdk-contrib#959](https://github.com/open-feature/go-sdk-contrib/pull/959),
-[js-sdk-contrib#1623](https://github.com/open-feature/js-sdk-contrib/pull/1623),
-[Flagsmith#40](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/pull/40).
+| Language | Repository | Pull request |
+| --- | --- | --- |
+| Go | open-feature/go-sdk-contrib | [#959](https://github.com/open-feature/go-sdk-contrib/pull/959) |
+| Java | open-feature/java-sdk-contrib | [#1849](https://github.com/open-feature/java-sdk-contrib/pull/1849) |
+| JavaScript | open-feature/js-sdk-contrib | [#1623](https://github.com/open-feature/js-sdk-contrib/pull/1623) |
+| Python | Flagsmith/flagsmith-openfeature-provider-python | [#40](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/pull/40) |
 
-## Versioning
+Each one points its TCK compose file at the image, uses the fixed server-side key and lets the TCK
+own the stack.
 
-`version.txt` holds the current version. A `v*` tag publishes `X.Y.Z` and `X.Y`; every push to
-`main` publishes `latest` and a `sha-` tag. Pull requests build and smoke-test but never push.
+Flagsmith-specific scenarios that go beyond the canonical TCK, such as bucketing, segment splits and
+override priority, are planned to live in this repository.
 
 ## Limits
 
-- No segments, so segment evaluation is untested.
-- No Postgres, no Django, so it does not show the control API surviving a database-backed vendor
-  stack.
+- The canonical set has no segments, and no TCK scenario covers segment evaluation yet. Named
+  configurations can carry segments, but nothing in CI evaluates them.
+- No Postgres and no Django, so it does not show the control API surviving a database-backed
+  Flagsmith stack.
 - `/change`, `/restart` and `/reset` work and CI checks them, but no provider declares an event or
-  lifecycle capability, so no scenario drives them.
+  lifecycle capability yet, so no scenario drives them.
 
-Findings from running the suite against it: [FINDINGS.md](FINDINGS.md).
+## Maintaining
+
+### Releasing
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional
+Commit titles. It keeps a release pull request open that bumps `version.txt`, `CHANGELOG.md` and the
+image tag in `docker-compose.yaml`. Do not edit `version.txt` by hand.
+
+Merging the release pull request tags `vX.Y.Z`, creates the GitHub release and publishes the image
+as `X.Y.Z`, `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`, after the same smoke test every
+build runs. Pushes to `main` publish `main` and `sha-<commit>`. Pull requests build and smoke-test
+the image but never push it.
+
+### Testing the launchpad
+
+The launchpad has unit tests that run it against a fake Edge Proxy. CI runs them, with `go vet`,
+before it builds the image:
+
+```bash
+cd launchpad
+go vet ./...
+go test -race ./...
+```
+
+They read `../flags/canonical-flags.json` and supervise `sleep` as the stand-in proxy process.
+
+### Keeping the canonical flag set in sync
+
+`flags/canonical-flags.json` is copied from
+[`specification/assets/provider-tck/flags/canonical-flags.json`](https://github.com/open-feature/spec/blob/main/specification/assets/provider-tck/flags/canonical-flags.json)
+in open-feature/spec (Apache-2.0, see [`flags/README.md`](flags/README.md)). When the spec changes it:
+
+1. Copy the new file over `flags/canonical-flags.json` unchanged.
+2. If it adds a flag or a new kind of rule, extend `launchpad/document.go`. An unrecognised
+   targeting shape fails loudly by design; do not make it skip silently.
+3. Bump `SPEC_REF` in [`.github/workflows/canonical-drift.yaml`](.github/workflows/canonical-drift.yaml)
+   to the spec commit the file came from. That workflow compares the file byte for byte with the
+   spec at `SPEC_REF`, so a hand edit fails it.
+4. Open a pull request. The CI smoke test derives its key list from the file, so a flag the testbed
+   does not serve fails the build.
+
+### Bumping the Edge Proxy
+
+The image is built `FROM flagsmith/edge-proxy`, pinned to 2.24.0 by tag and digest in the
+[`Dockerfile`](Dockerfile). Renovate proposes Edge Proxy upgrades, bumping tag and digest together,
+as `feat` commits, so merging one cuts a release. Before merging, check that:
+
+- the launchpad's generated `config.json` is still accepted (keys are in `launchpad/proxy.go`),
+- the proxy still polls `{api_url}/environment-document/` with an `X-Environment-Key` header,
+- the CI smoke test passes, since it evaluates every canonical flag through the proxy.
+
+## Licence
+
+BSD-3-Clause, see [`LICENSE`](LICENSE). The canonical flag set in `flags/` comes from the
+OpenFeature specification and is Apache-2.0; see [`flags/README.md`](flags/README.md).

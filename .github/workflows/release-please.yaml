@@ -1,0 +1,46 @@
+name: release-please
+
+# Replaces the manual version.txt + tag flow. release-please keeps a release PR open that bumps
+# version.txt, CHANGELOG.md and the image tag in docker-compose.yaml; merging it tags vX.Y.Z,
+# creates the GitHub release, and the build job below publishes image X.Y.Z (and :latest).
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release commit, tag and GitHub release
+      pull-requests: write # open and update the release PR
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # A PR opened with the default token does not trigger CI, so the release PR would never
+          # get its build check. Use a dedicated token when the repository provides one.
+          token: ${{ secrets.RELEASE_PLEASE_ACTION_TOKEN || github.token }}
+
+  # The same build, smoke test and multi-arch push as every other run, at the release tag.
+  publish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yaml
+    with:
+      release-tag: ${{ needs.release-please.outputs.tag_name }}

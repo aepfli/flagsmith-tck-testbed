@@ -1,8 +1,13 @@
+# Runs the published testbed image at the current release. release-please bumps the version below on
+# every release, so a checkout of tag vX.Y.Z runs image X.Y.Z. Override with IMAGE / VERSION, e.g.
+# VERSION=main for the image built from the tip of main.
+#
+# To run a local build instead, layer the build override on top:
+#
+#   docker compose -f docker-compose.yaml -f docker-compose.build.yaml up --build
 services:
   flagsmith:
-    image: ${IMAGE:-flagsmith-testbed}:${VERSION:-dev}
-    build:
-      context: .
+    image: ${IMAGE:-ghcr.io/aepfli/flagsmith-tck-testbed}:${VERSION:-0.1.0} # x-release-please-version
     # Dynamically mapped, never pinned: the TCK reads the mapped port from the container. Pinning
     # would make parallel runs collide, and POST /stop deliberately never restarts the container
     # precisely so these mappings survive an outage.
