@@ -21,6 +21,11 @@ step listed in both files means the same thing.
 The untyped STEPS.md step (`with trait "<key>" = "<value>"`) is the same as this step with
 `of type "String"`.
 
+Tables in `operators.feature` sit between `# BEGIN GENERATED-OPERATORS` and
+`# END GENERATED-OPERATORS` and are written by `tools/generate-operators.py`. The marker is not
+STEPS.md's `# BEGIN GENERATED`, which belongs to `tools/generate-expected.py`. Columns no step reads
+(`why`, `hash`) are documentation, as in STEPS.md.
+
 ## Refresh steps
 
 | Step | Meaning |
