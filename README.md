@@ -259,7 +259,9 @@ refresh-interval option. How to pin them is in
 **Expected values are generated, never hand-written.**
 [`tools/generate-expected.py`](tools/generate-expected.py) evaluates every row against the
 scenario's environment document with the Flagsmith Python SDK and flagsmith-flag-engine, pinned in
-that file, which is what the Edge Proxy runs. It rewrites only the blocks between
+that file. So an expected value is what the Python reference engine computes. The Edge Proxy runs
+the same libraries at its own versions (edge-proxy 2.24.0: flagsmith 6.2.2, flagsmith-flag-engine
+11.1.1), which Renovate bumps apart from the generator's pins. The generator rewrites only the blocks between
 `# BEGIN GENERATED <name>` and `# END GENERATED <name>`; the per-area logic is in
 [`tools/expected/`](tools/expected). After changing a config or a row's inputs:
 
@@ -269,10 +271,12 @@ uv run tools/generate-expected.py --check   # what CI runs: exit 1 and print a d
 uv run tools/check-features.py              # parse every feature, check steps, tags and headers
 ```
 
-CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds the image and runs
-every `@remote` scenario against it over plain HTTP with
+CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds the image, prints
+the flagsmith and flagsmith-flag-engine versions its Edge Proxy runs next to the generator's pins,
+and runs every `@remote` scenario against it over plain HTTP with
 [`tools/verify-remote.py`](tools/verify-remote.py), so a disagreement between the reference engine
-and the Edge Proxy fails there first.
+and the Edge Proxy fails there first. Differing versions alone do not fail the job; a row the Edge
+Proxy answers differently does.
 
 ## Using the features from a harness
 

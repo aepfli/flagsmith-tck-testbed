@@ -17,8 +17,9 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   # Identity overrides: overridden-user, second-overridden-user.
   #
   # Every expected value, and the enabled state each scenario asserts, is generated from the exact
-  # document by flagsmith-engine as mapped by flagsmith-python-client (the mapping the Edge Proxy
-  # runs). The inputs of each row (identity, traits, flag key) are written by hand.
+  # document by flagsmith-engine as mapped by flagsmith-python-client (libraries the Edge Proxy
+  # runs too, at its own versions). The inputs of each row (identity, traits, flag key) are written
+  # by hand.
   #
   # Remote mode: the Edge Proxy's /api/v1/flags/ drops every segment whose conditions are not
   # `$.environment.*` or `$.flags.*`, so every trait segment here applies only through identity

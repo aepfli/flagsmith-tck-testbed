@@ -16,9 +16,15 @@ Nothing expected in a feature is hand-picked. Every generated part sits between
     # END GENERATED <name>
 
 and is rewritten from the exact environment document the scenario starts with
-(configs/<config>.json), evaluated by the Flagsmith Python SDK and flagsmith-flag-engine
-pinned above -- the mapper and engine the Edge Proxy itself runs, so a generated value is the Edge
-Proxy's answer. These pins are the only place the reference versions are set.
+(configs/<config>.json), evaluated by the Flagsmith Python SDK and flagsmith-flag-engine pinned
+above. These pins are the only place the reference versions are set.
+
+They are the libraries the Edge Proxy runs, but not its versions: the image's Edge Proxy brings its
+own (edge-proxy 2.24.0 runs flagsmith 6.2.2 and flagsmith-flag-engine 11.1.1), and Renovate bumps
+it apart from these pins. So a generated value is the Python reference engine's answer at these
+pins, not by construction the Edge Proxy's. CI's `remote` job prints the versions the built image
+runs next to these pins, then checks with tools/verify-remote.py that the Edge Proxy serves every
+@remote row as generated, which is what shows the two agree.
 
 The per-area logic lives in tools/expected/ (bucketing, override_priority, operators). A module
 owns a block when the block's file matches the module's FEATURES and its name is in the module's

@@ -159,7 +159,7 @@ Python providers take a client the harness builds, so the harness sets the optio
 
 Every expected value is generated from the exact environment document the scenario starts with, by
 [`tools/generate-expected.py`](../tools/generate-expected.py) (the Flagsmith Python SDK and
-flagsmith-flag-engine, pinned, which is what the Edge Proxy runs). It rewrites only what sits
+flagsmith-flag-engine, pinned in that file). It rewrites only what sits
 between `# BEGIN GENERATED <name>` and `# END GENERATED <name>`: an Examples table, or a single
 `Then the flag value should be` step. Edit the generator's inputs or the config, never a generated
 block. `refresh.feature` has no generated blocks: its values are the configs' literal values.
@@ -169,6 +169,13 @@ reference client, step by step, and fails if a `Then` does not hold, or if a ste
 config, flag, identity or trait (with its type) that the block's generator did not evaluate. So
 editing a step without regenerating, or regenerating from inputs the steps do not use, fails
 `--check` even when the value happens to stay the same.
+
+The pins are the libraries the Edge Proxy runs, not necessarily its versions: the image's Edge
+Proxy brings its own (edge-proxy 2.24.0 runs flagsmith 6.2.2 and flagsmith-flag-engine 11.1.1).
+An expected value is what the **Python reference engine** computes at the pins. CI shows that the
+image serves the same: it prints the versions the image runs and runs every `@remote` row against
+it (`tools/verify-remote.py`). Where engines in other languages may legitimately disagree, the rows
+are tagged `@engine-reference-debated`.
 
 Columns no step reads (`hash`, `why`, `what changed`) are documentation: the bucket percentage the
 reference engine computed, and why the row exists.

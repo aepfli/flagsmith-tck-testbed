@@ -8,7 +8,8 @@ how a row becomes an evaluation and which enabled state it must have. A block th
 `Then the flag value should be "..."` step instead of a table gets that step's value rewritten.
 
   * mapping: flagsmith-python-client's own environment-document mappers and LocalEvaluation (the
-    mapping the Edge Proxy runs too, including identity overrides as a top-priority segment);
+    library the Edge Proxy runs too, at its own version; identity overrides become a top-priority
+    segment);
   * evaluation: flagsmith-engine's get_evaluation_result, which also gives the enabled state.
 """
 

@@ -59,7 +59,8 @@ class _DocumentHandler:
 
 def offline_client(document: dict) -> Flagsmith:
     """The Flagsmith Python SDK in offline mode over `document`: the environment-document mapper and
-    flag_engine the Edge Proxy itself runs."""
+    flag_engine, at the versions generate-expected.py pins (the Edge Proxy runs the same libraries,
+    at its own versions)."""
     return Flagsmith(offline_mode=True, offline_handler=_DocumentHandler(document))
 
 

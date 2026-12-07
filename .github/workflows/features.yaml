@@ -55,4 +55,21 @@ jobs:
             if curl -sf http://localhost:8080/healthz >/dev/null; then break; fi
             sleep 1
           done
+          # The generator pins its own flagsmith and flagsmith-flag-engine; the Edge Proxy brings
+          # its own. Report both, so a run shows which engine served the rows it checks. A
+          # difference is a notice, not a failure: verify-remote below is what fails on a row the
+          # two answer differently.
+          image=$(docker exec features grep -iE '^flagsmith(-flag-engine)?==' /app/requirements.lock | sort)
+          pins=$(grep -oE '"flagsmith(-flag-engine)?==[^"]+"' tools/generate-expected.py | tr -d '"' | sort)
+          {
+            echo "### Engine versions"
+            echo
+            echo "| | flagsmith, flagsmith-flag-engine |"
+            echo "| --- | --- |"
+            echo "| Edge Proxy in the image | $(echo $image) |"
+            echo "| tools/generate-expected.py | $(echo $pins) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$image" != "$pins" ]; then
+            echo "::notice title=Engine versions differ::Edge Proxy runs $(echo $image); the generator pins $(echo $pins)"
+          fi
           uv run tools/verify-remote.py --proxy http://localhost:8000 --control http://localhost:8080
