@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.2.0...v0.3.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* harnesses must rename the configuration step and the unquoted typed-trait step; see features/STEPS.md, "Changes to the steps".
+
+### Features
+
+* add a Go module that embeds the features, configs and compose file ([28bfb7d](https://github.com/aepfli/flagsmith-tck-testbed/commit/28bfb7d04f99c924866c75a93a91bb02550fb925))
+* embed the features, configs and compose file in a Go module ([495726e](https://github.com/aepfli/flagsmith-tck-testbed/commit/495726e0a1cab7028ec937c421331637b2c350bd))
+* use the TCK's configuration step and one typed-trait spelling ([3bb276a](https://github.com/aepfli/flagsmith-tck-testbed/commit/3bb276a69371e0fee2f9eccadb671dbc39da2aa2))
+
+
+### Documentation
+
+* describe how harnesses consume the features ([c9c19b3](https://github.com/aepfli/flagsmith-tck-testbed/commit/c9c19b395a6746b2ba5507410b908c0c423a2525))
+
+
+### Refactoring
+
+* move named configurations to the repository root ([ede897b](https://github.com/aepfli/flagsmith-tck-testbed/commit/ede897b139eaa2f1ac298354b40755ed8c7d4807))
+
 ## [0.2.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.1.0...v0.2.0) (2026-12-07)
 
 
