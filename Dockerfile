@@ -8,7 +8,9 @@ WORKDIR /src
 COPY launchpad/ ./
 RUN CGO_ENABLED=0 go build -trimpath -o /launchpad .
 
-FROM flagsmith/edge-proxy:latest
+# Pinned by tag AND digest: reproducible builds, and Renovate reads the tag to propose upgrades
+# (it bumps tag and digest together).
+FROM flagsmith/edge-proxy:2.24.0@sha256:d85d754fc2a0e587f0a7928226a2b283792dc9db8861ef3b22301a9b32ab2801
 USER root
 COPY --from=builder /launchpad /launchpad
 COPY flags/ /flags/
