@@ -20,11 +20,11 @@ Feature: Flagsmith: changing a weight moves only the expected identities
 
   @local @remote
   Scenario Outline: only identities hashed into [30, 50) move from beta to alpha
-    Given a Flagsmith environment with "bucketing-reweight-before" configuration
+    Given a stable provider with "bucketing-reweight-before" configuration
     And a String-flag with key "mv-reweight" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<before>"
-    Given a Flagsmith environment with "bucketing-reweight-after" configuration
+    Given a stable provider with "bucketing-reweight-after" configuration
     And a String-flag with key "mv-reweight" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<after>"

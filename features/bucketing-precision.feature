@@ -26,7 +26,7 @@ Feature: Flagsmith: bucketing precision
 
   @local @remote @float-boundary
   Scenario Outline: a hash just below a fractional variant boundary stays in the lower variant
-    Given a Flagsmith environment with "bucketing-precision" configuration
+    Given a stable provider with "bucketing-precision" configuration
     And a String-flag with key "mv-99-99" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -41,7 +41,7 @@ Feature: Flagsmith: bucketing precision
 
   @local @remote @variant-without-id
   Scenario Outline: variants without an id are ordered by their full UUID
-    Given a Flagsmith environment with "bucketing-precision" configuration
+    Given a stable provider with "bucketing-precision" configuration
     And a String-flag with key "mv-no-id" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -59,7 +59,7 @@ Feature: Flagsmith: bucketing precision
 
   @local @remote @decimal-threshold
   Scenario Outline: a percentage split with a decimal threshold splits at that threshold
-    Given a Flagsmith environment with "bucketing-precision" configuration
+    Given a stable provider with "bucketing-precision" configuration
     And a String-flag with key "split-33-33" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"

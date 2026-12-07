@@ -19,7 +19,7 @@ Feature: Flagsmith: percentage-split segments
 
   @local @remote
   Scenario Outline: a 0% split admits only an identity hashing to exactly 0
-    Given a Flagsmith environment with "bucketing-percentage-split" configuration
+    Given a stable provider with "bucketing-percentage-split" configuration
     And a String-flag with key "split-0" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -34,7 +34,7 @@ Feature: Flagsmith: percentage-split segments
 
   @local @remote
   Scenario Outline: a 100% split admits every identity
-    Given a Flagsmith environment with "bucketing-percentage-split" configuration
+    Given a stable provider with "bucketing-percentage-split" configuration
     And a String-flag with key "split-100" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -49,7 +49,7 @@ Feature: Flagsmith: percentage-split segments
 
   @local @remote
   Scenario Outline: a 50% split admits hashes up to and including 50
-    Given a Flagsmith environment with "bucketing-percentage-split" configuration
+    Given a stable provider with "bucketing-percentage-split" configuration
     And a String-flag with key "split-50" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -66,7 +66,7 @@ Feature: Flagsmith: percentage-split segments
 
   @local @remote
   Scenario Outline: a split combined with a trait condition needs both
-    Given a Flagsmith environment with "bucketing-percentage-split" configuration
+    Given a stable provider with "bucketing-percentage-split" configuration
     And a String-flag with key "split-50-premium" and a default value "fallback"
     When the flag is evaluated for identity "<identity>" with trait "plan" = "<plan>"
     Then the flag value should be "<value>"

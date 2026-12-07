@@ -29,12 +29,19 @@ listed here. To add a step, add it to both.
   each mode it supports, selected by tag expression, against the same expected values: local ==
   expected == remote.
 - **The configuration step is in every scenario, never in a `Background`.** Each scenario starts
-  with `Given a Flagsmith environment with "<config>" configuration` (in `refresh.feature`, after
-  the one step that configures the client it creates). Three reasons: a refresh scenario has to set
-  the client's interval before the client exists; a reweight scenario starts a second configuration
+  with `Given a stable provider with "<config>" configuration` (in `refresh.feature`, after the one
+  step that configures the client it creates). Three reasons: a refresh scenario has to set the
+  client's interval before the client exists; a reweight scenario starts a second configuration
   mid-scenario; and a scenario that names its document reads, and fails, on its own.
 - **A fresh client per configuration step.** Nothing cached from an earlier scenario or document
-  survives.
+  survives. Switching the document under a running client is a different step,
+  `When the Flagsmith environment is replaced by the "<config>" configuration`.
+- **Ready means the document has arrived.** Every "wait for `READY`" below means "ready to
+  evaluate". In `@local` mode a harness must also wait until the client has fetched the first
+  environment document before it evaluates. A provider that reports `READY` before that (the Java
+  provider has no `initialize()`, so it is `READY` as soon as it is set) does not get to skip the
+  wait: the harness waits on the document itself, by polling the client, or by building the
+  Flagsmith client so it fetches the document before returning.
 - **The last evaluation counts.** A scenario may evaluate more than once on the same client
   (`When ...`, then `And the flag is evaluated ...`). `Then` steps assert the **last** evaluation;
   earlier ones exist to leave state behind that the last one must not see.
@@ -55,7 +62,7 @@ Connection details (Edge Proxy URL, control API, the fixed server-side key
 | `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
 | `@priority-tie` | Scenario | Two matching segment overrides with equal priority; the engine keeps the first in `project.segments` order. Run it. A harness whose SDK documents another tie rule may exclude it, and must say so. |
 | `@identity-overrides` | Scenario | Exercises the document's `identity_overrides` section itself: exact identifier match (no case folding, trimming or prefix match), and an identifier containing a comma. Run it. Local mode needs an SDK that maps `identity_overrides` from the environment document; an SDK version that does not may exclude it, and must say so. |
-| `@disabled-value` | Scenario | Reads the configured value of a disabled flag. **OpenFeature harnesses exclude it**: a provider must return the caller's default for a disabled flag. Plain SDK harnesses run it. |
+| `@disabled-value` | Scenario | Reads the configured value of a disabled flag, which **only a plain SDK harness can read**. **Every OpenFeature harness excludes it** (e.g. `@local and not @disabled-value`): a provider must return the caller's default for a disabled flag, so no OpenFeature API exposes the value. Plain SDK harnesses run it. Every scenario with the step `Then the disabled flag's configured value should be` carries this tag, and no other step needs it. |
 | `@integral-float` | Examples | Rows pass a Float with an integral value (`5.0`) and need it to reach the engine as a float, distinct from Integer `5`. A runtime with one number type (JavaScript) cannot express that, and neither can a client whose JSON encoder writes `5.0` as `5` (Go's `encoding/json`) in `@remote`. A harness that cannot keep the two apart excludes the tag and says so. Sent as `5`, two rows change outcome at the Edge Proxy (`regex-digits`, `in-5-6-7`). |
 | `@float-boundary` | Scenario | Targets float32 hashing: a hash 2e-6 below a 99.99 variant boundary, which float32 rounds onto the boundary. Run it; the tag only names the bug class. |
 | `@variant-without-id` | Scenario | Targets the variant order when a multivariate value has no `id`: the engine orders by the full 128-bit `mv_fs_value_uuid`. Run it; the tag only names the bug class. |
@@ -73,9 +80,9 @@ A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-featur
 | Step | OpenFeature harness | Plain SDK harness |
 | --- | --- | --- |
 | `Given the Flagsmith client refreshes its environment every <n> second(s)` | Comes before the configuration step and applies to the client it creates. `@local`: configure the provider (or the Flagsmith client it wraps) to refresh the environment document every `<n>` seconds. `@remote`: ignore it. | Same, on the Flagsmith client. See [Refresh intervals](#refresh-intervals) for each SDK's option and traps. |
-| `Given a Flagsmith environment with "<config>" configuration` | `POST /start?config=<config>` on the control API, then set a **new** provider in the scenario's mode and wait for `READY`. May appear more than once in a scenario: each occurrence replaces the environment and the provider. | `POST /start?config=<config>`, then build a **new** Flagsmith client in the scenario's mode (local: fetches the document before the first evaluation). |
+| `Given a stable provider with "<config>" configuration` | The OpenFeature TCK's own step (`a {} provider with {string} configuration` in the Java TCK, `ProviderSteps`): `POST /start?config=<config>` on the control API, then set a **new** provider in the scenario's mode and wait for `READY` (and, `@local`, for the first document: see [above](#how-a-harness-runs-a-scenario)). May appear more than once in a scenario: each occurrence replaces the environment and the provider. A harness built on a language TCK uses the TCK's step as is. | "Provider" is the TCK's word for the thing under test; here it is the Flagsmith client. `POST /start?config=<config>`, then build a **new** Flagsmith client in the scenario's mode (`@local`: it has fetched the document before the first evaluation). Only `stable` occurs. |
 | `When the environment value of flag "<flag>" is changed to "<value>"` | `POST /change?flag=<flag>&value=<value as a JSON string>`, i.e. `value=%22after%22`. Returns once the Edge Proxy serves the change. Does **not** touch the provider. | Same. Does not touch the client. |
-| `When the Flagsmith environment is replaced by the "<config>" configuration` | `POST /start?config=<config>`, and **keep** the provider: this is the running client seeing a new document. Used where `/change` cannot express the change (a segment override's value, a segment's rules). | Same; keep the client. |
+| `When the Flagsmith environment is replaced by the "<config>" configuration` | `POST /start?config=<config>`, and **keep** the provider: this is the running client seeing a new document. Not the configuration step: it creates nothing. Used where `/change` cannot express the change (a segment override's value, a segment's rules). | Same; keep the client. |
 
 ### The flag
 
@@ -102,13 +109,13 @@ expose, and the harness must not work around it.
 | `When the flag is evaluated for identity "<identifier>" with trait "<key>" = "<value>"` | As above, plus one top-level context attribute `<key>` = `<value>` (a string). | As above, with exactly one trait `<key>` whose value is the string `<value>`. |
 | `When the flag is evaluated for identity "<identifier>" with traits "<key1>" = "<value1>" and "<key2>" = "<value2>"` | As above, with exactly these two top-level string attributes. | As above, with exactly these two string traits. |
 | `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | One top-level context attribute of that type. `<type>` uses the TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). | One trait whose value is the language's native value of that type. |
-| `When the flag is evaluated for identity "<identifier>" with <type> trait "<key>" = "<value>"` | The same step as `with trait "<key>" of type "<type>"`, with `<type>` unquoted (`String`, `Boolean` or `Integer`). | Same. |
 | `When the flag is evaluated without an identity` | Context with no targeting key and no attributes. | `get_environment_flags()`, then the flag. Remote mode: `GET /api/v1/flags/`. |
 
 For the typed steps, the harness must not convert the value further: passing `"5"` as text and `5`
 as a number is the point of the rows. In `@remote` the type must reach the wire
 (`"trait_value": true`, `5`, `5.0`, not `"true"`). The untyped `with trait "<key>" = "<value>"` is
-the typed step with `String`.
+the typed step with `String`. There is one typed spelling; the quoted `<type>` covers all four
+types, `Float` included.
 
 ### Assertions
 
@@ -118,14 +125,7 @@ the typed step with `String`.
 | `Then within <n> seconds the flag value should become "<value>"` | Repeat the scenario's most recent evaluation (same flag, identity and attributes) at most every 250 ms until its value is `<value>`; fail if it is not after `<n>` seconds. Never sleep the whole time and check once. | Same, repeating the same SDK call. |
 | `Then the flag should be enabled` | The reason is not `DISABLED` and the error code is empty. | The flag is present and `enabled` is true (`is_feature_enabled(key)`). |
 | `Then the flag should be disabled` | The value is the caller's default, the reason is `DISABLED`, and the error code is empty: the TCK's `@disabled-flags` contract. A provider that raises instead fails this step. | The flag is present and `enabled` is false. |
-| `Then the disabled flag's configured value should be "<value>"` | Not used: only in `@disabled-value` scenarios, which OpenFeature harnesses exclude. | The flag's `value` (`get_feature_value(key)`), read although the flag is disabled. |
-
-### Two spellings of the typed-trait step
-
-`with trait "<key>" of type "<type>" = "<value>"` (operators) and `with <type> trait "<key>" =
-"<value>"` (override priority) mean the same thing. They came from features written in parallel and
-are both kept so that harnesses already implementing them keep working. New scenarios use the
-`of type` spelling, which matches the OpenFeature TCK's type names and covers `Float`.
+| `Then the disabled flag's configured value should be "<value>"` | Not implementable: an OpenFeature provider returns the caller's default for a disabled flag, so the configured value never reaches the harness. Occurs only in `@disabled-value` scenarios (`tools/check-features.py` enforces the tag); exclude them with `not @disabled-value`. | The flag's `value` (`get_feature_value(key)`), read although the flag is disabled. |
 
 ## Refresh intervals
 
@@ -163,3 +163,20 @@ reference engine computed, and why the row exists.
 
 `uv run tools/generate-expected.py --cases cases.json` writes every evaluation the generator made,
 per area, as JSON, for checking an SDK directly without a harness.
+
+## Changes to the steps
+
+What a harness changes, mechanically, when it moves to a newer version of these features. Newest
+first. Expected values and the scenarios themselves did not change: only the step text.
+
+### Unreleased (breaking)
+
+| Old step | New step |
+| --- | --- |
+| `Given a Flagsmith environment with "<config>" configuration` (also as `And ...`) | `Given a stable provider with "<config>" configuration`: the OpenFeature TCK's step, same meaning (start the config, then a new provider, `READY`). A harness that aliased one to the other drops the alias. |
+| `When the flag is evaluated for identity "<identifier>" with <type> trait "<key>" = "<value>"` | `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"`: the one typed-trait spelling. Only `override-priority.feature` used the old one. |
+
+Unchanged on purpose: `When the Flagsmith environment is replaced by the "<config>" configuration`
+keeps the running provider, so it is not the configuration step. Clarified, not changed:
+`@disabled-value` is plain-SDK only, and `@local` evaluates only after the first environment
+document has arrived.

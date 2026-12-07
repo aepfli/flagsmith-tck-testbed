@@ -39,7 +39,7 @@ func TestEveryReferencedConfigIsEmbedded(t *testing.T) {
 		t.Fatal("no feature files embedded")
 	}
 
-	step := regexp.MustCompile(`a Flagsmith environment with "([^"]+)" configuration`)
+	step := regexp.MustCompile(`(?:a stable provider with|environment is replaced by the) "([^"]+)" configuration`)
 	seen := 0
 	for _, name := range features {
 		content, err := fs.ReadFile(testbed.Features(), name)

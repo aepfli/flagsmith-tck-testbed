@@ -37,7 +37,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: EQUAL against text (EQUAL "premium" on trait "plan")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "equal-premium" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "plan" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -51,7 +51,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: EQUAL against a number (EQUAL "5" on trait "level")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "equal-5" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -75,7 +75,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: EQUAL against "true" (EQUAL "true" on trait "beta")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "equal-true" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -92,7 +92,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: NOT_EQUAL against a number (NOT_EQUAL "5" on trait "level")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "not-equal-5" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -115,7 +115,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: GREATER_THAN compares numbers, not text (GREATER_THAN "10" on trait "age")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "greater-than-10" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -139,7 +139,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: GREATER_THAN_INCLUSIVE compares numbers, not text (GREATER_THAN_INCLUSIVE "10" on trait "age")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "greater-than-inclusive-10" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -161,7 +161,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: LESS_THAN compares numbers, not text (LESS_THAN "9" on trait "age")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "less-than-9" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -179,7 +179,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: LESS_THAN_INCLUSIVE compares numbers, not text (LESS_THAN_INCLUSIVE "10" on trait "age")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "less-than-inclusive-10" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -200,7 +200,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: CONTAINS needs a string trait (CONTAINS "12" on trait "code")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "contains-12" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -216,7 +216,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: NOT_CONTAINS needs a string trait (NOT_CONTAINS "12" on trait "code")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "not-contains-12" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -232,7 +232,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: REGEX matches a trait as text (REGEX "^[0-9]+$" on trait "code")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "regex-digits" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -253,7 +253,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: REGEX matches from the start of the trait (REGEX "[0-9]" on trait "code")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "regex-digit" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -267,7 +267,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: REGEX on a boolean trait (REGEX "^true$" on trait "beta")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "regex-true" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -281,7 +281,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IN compares a trait as text (IN "5,6,7" on trait "level")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "in-5-6-7" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -302,7 +302,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IN never matches a float (IN "5.5,abc" on trait "level")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "in-decimal" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -317,7 +317,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IN never matches a boolean (IN "true,false" on trait "beta")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "in-true-false" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -332,7 +332,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: MODULO needs a number (MODULO "2|0" on trait "level")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "modulo-2-0" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -356,7 +356,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IS_SET is about presence, not truthiness (IS_SET on trait "plan")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "is-set-plan" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "<key>" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -373,7 +373,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IS_NOT_SET is about presence, not truthiness (IS_NOT_SET on trait "plan")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "is-not-set-plan" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "<key>" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -390,7 +390,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: IS_SET and IS_NOT_SET for an identity with no traits at all
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "<flag>" and a default value "fallback"
     When the flag is evaluated for identity "operators-user"
     Then the flag value should be "<expected>"
@@ -406,7 +406,7 @@ Feature: Flagsmith: segment condition operators, end to end
   # Each identity is also chosen so that hashing the bare identifier would put it on the other side.
   @local @remote
   Scenario Outline: PERCENTAGE_SPLIT ignores traits (PERCENTAGE_SPLIT "50")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "percentage-split-50" and a default value "fallback"
     When the flag is evaluated for identity "<identity>" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -422,7 +422,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: EQUAL with a :semver value (EQUAL "1.2.3:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-equal" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -437,7 +437,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: NOT_EQUAL with a :semver value (NOT_EQUAL "1.2.3:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-not-equal" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -451,7 +451,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: GREATER_THAN with a :semver value compares versions (GREATER_THAN "1.2.3:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-greater-than" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -469,7 +469,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: GREATER_THAN_INCLUSIVE with a :semver value (GREATER_THAN_INCLUSIVE "1.2.3:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-greater-than-inclusive" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -483,7 +483,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: LESS_THAN with a :semver value compares versions (LESS_THAN "2.0.0:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-less-than" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
@@ -498,7 +498,7 @@ Feature: Flagsmith: segment condition operators, end to end
 
   @local @remote
   Scenario Outline: LESS_THAN_INCLUSIVE with a :semver value (LESS_THAN_INCLUSIVE "2.0.0:semver" on trait "version")
-    Given a Flagsmith environment with "operators" configuration
+    Given a stable provider with "operators" configuration
     And a String-flag with key "semver-less-than-inclusive" and a default value "fallback"
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
