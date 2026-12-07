@@ -249,7 +249,9 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
 every scenario once per evaluation mode it supports, selecting by tag (`@local`, `@remote`). STEPS.md
 also lists the tags a harness may or must exclude (`@disabled-value` for OpenFeature,
-`@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP) and each SDK's
+`@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP,
+`@engine-reference-debated` for operator rows whose answer is still being settled in
+[engine-test-data#44](https://github.com/Flagsmith/engine-test-data/issues/44)) and each SDK's
 refresh-interval option. How to pin them is in
 [Using the features from a harness](#using-the-features-from-a-harness).
 
