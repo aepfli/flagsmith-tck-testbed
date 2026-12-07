@@ -214,6 +214,47 @@ and still evaluate wrongly, or fail only in an SDK's local evaluation.
   Use `GET /api/v1/identities/?identifier=<id>` (with traits via `POST /api/v1/identities/`), or
   local evaluation with an identity.
 
+## Flagsmith features
+
+[`features/`](features) holds Gherkin features for Flagsmith behaviour the canonical TCK does not
+ask about. Each one starts a named configuration from `launchpad/configs/` and pins one thing every
+Flagsmith SDK has to get the same, in local evaluation and through the Edge Proxy:
+
+| Feature | Covers |
+| --- | --- |
+| `bucketing-multivariate`, `bucketing-weights`, `bucketing-reweight` | Which multivariate variant an identity lands on: the hashed key, variant order, zero and uneven weights, allocations under 100%, exact boundaries, Unicode and long identifiers, and which identities move when a weight changes. |
+| `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100%, including a hash of exactly 50. |
+| `override-priority` | Identity override over segment override over environment default; segment priority and ties; enabled state; the document's `identity_overrides`. |
+| `operators` | Every segment condition operator, with a trait passed as String, Integer, Float and Boolean. |
+| `refresh` | A running client sees a changed value, segment override and segment rule. |
+
+253 test cases (scenarios and Examples rows) in all; 250 run in `@remote` and 250 in `@local`.
+
+**Consuming them.** A harness, either an OpenFeature provider harness or one that drives a
+Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
+every scenario once per evaluation mode it supports, selecting by tag (`@local`, `@remote`). STEPS.md
+also lists the tags a harness may or must exclude (`@disabled-value` for OpenFeature,
+`@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP) and each SDK's
+refresh-interval option.
+
+**Expected values are generated, never hand-written.**
+[`tools/generate-expected.py`](tools/generate-expected.py) evaluates every row against the
+scenario's environment document with the Flagsmith Python SDK and flagsmith-flag-engine, pinned in
+that file, which is what the Edge Proxy runs. It rewrites only the blocks between
+`# BEGIN GENERATED <name>` and `# END GENERATED <name>`; the per-area logic is in
+[`tools/expected/`](tools/expected). After changing a config or a row's inputs:
+
+```bash
+uv run tools/generate-expected.py           # rewrite the generated blocks
+uv run tools/generate-expected.py --check   # what CI runs: exit 1 and print a diff if any is stale
+uv run tools/check-features.py              # parse every feature, check steps, tags and headers
+```
+
+CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds the image and runs
+every `@remote` scenario against it over plain HTTP with
+[`tools/verify-remote.py`](tools/verify-remote.py), so a disagreement between the reference engine
+and the Edge Proxy fails there first.
+
 ## Flag translation
 
 [`flags/canonical-flags.json`](flags/canonical-flags.json) is the spec's canonical flag set, in
@@ -246,13 +287,14 @@ of writing):
 Each one points its TCK compose file at the image, uses the fixed server-side key and lets the TCK
 own the stack.
 
-Flagsmith-specific scenarios that go beyond the canonical TCK, such as bucketing, segment splits and
-override priority, are planned to live in this repository.
+Flagsmith-specific scenarios that go beyond the canonical TCK live in this repository; see
+[Flagsmith features](#flagsmith-features).
 
 ## Limits
 
-- The canonical set has no segments, and no TCK scenario covers segment evaluation yet. Named
-  configurations can carry segments, but nothing in CI evaluates them.
+- The canonical set has no segments, and no canonical TCK scenario covers segment evaluation.
+  The [Flagsmith features](#flagsmith-features) do, and CI evaluates their `@remote` rows against
+  the image; their `@local` rows are only as checked as the harnesses that run them.
 - No Postgres and no Django, so it does not show the control API surviving a database-backed
   Flagsmith stack.
 - `/change`, `/restart` and `/reset` work and CI checks them, but no provider declares an event or
