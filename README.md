@@ -5,10 +5,13 @@ the real Flagsmith [Edge Proxy](https://github.com/Flagsmith/edge-proxy) and exp
 control API the TCK drives, so every OpenFeature Flagsmith provider can be tested against the same
 known flag state.
 
-Image: `ghcr.io/flagsmith/flagsmith-tck-testbed`
+Image: `ghcr.io/aepfli/flagsmith-tck-testbed`. Repository and Go module:
+`github.com/aepfli/flagsmith-tck-testbed`.
 
-> Version 0.1.0 was published as `ghcr.io/aepfli/flagsmith-tck-testbed`, before the repository
-> moved to the Flagsmith organisation. Use the `ghcr.io/flagsmith/...` name for anything newer.
+> **Planned transfer to the Flagsmith org.** The repository is meant to move to the Flagsmith
+> organisation. When it does, the image name and the Go module path will change with it; the
+> release that makes the change will say so in its changelog. Until then, the names above are the
+> only ones published.
 
 ## Background: what the provider TCK is
 
@@ -60,7 +63,7 @@ Pin a released version. `:latest` is the newest release; `:main` and `:sha-<comm
 from the tip of `main`.
 
 ```bash
-docker run -d --name flagsmith-tck -P ghcr.io/flagsmith/flagsmith-tck-testbed:<version>
+docker run -d --name flagsmith-tck -P ghcr.io/aepfli/flagsmith-tck-testbed:<version>
 
 PROXY=$(docker port flagsmith-tck 8000/tcp | head -1)
 CONTROL=$(docker port flagsmith-tck 8080/tcp | head -1)
