@@ -21,7 +21,12 @@ import (
 	"time"
 )
 
-const canonicalFixture = "../flags/canonical-flags.json"
+const (
+	canonicalFixture = "../flags/canonical-flags.json"
+	// fakePollInterval is long enough that an endpoint returning before the proxy has polled
+	// would be caught serving the old state, and short enough to keep the suite fast.
+	fakePollInterval = 20 * time.Millisecond
+)
 
 type fakeProxy struct {
 	srv *httptest.Server
@@ -55,6 +60,7 @@ func newTestbed(t *testing.T) *testbed {
 		proxy:         newEdgeProxy(serverSideKey, clientSideKey, "", 1),
 		canonicalPath: canonicalFixture,
 		configDir:     dir,
+		probeTimeout:  5 * time.Second,
 	}
 	lp.proxy.configPath = filepath.Join(dir, "config.json")
 	lp.proxy.newCmd = func() *exec.Cmd { return exec.Command("sleep", "3600") }
@@ -91,7 +97,7 @@ func newTestbed(t *testing.T) *testbed {
 			select {
 			case <-fp.done:
 				return
-			case <-time.After(2 * time.Millisecond):
+			case <-time.After(fakePollInterval):
 			}
 			if !lp.proxy.running() {
 				fp.mu.Lock()
