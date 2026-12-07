@@ -434,7 +434,10 @@ as `feat` commits, so merging one cuts a release. Before merging, check that:
 
 - the launchpad's generated `config.json` is still accepted (keys are in `launchpad/proxy.go`),
 - the proxy still polls `{api_url}/environment-document/` with an `X-Environment-Key` header,
-- the CI smoke test passes, since it evaluates every canonical flag through the proxy.
+- the CI smoke test passes, since it evaluates every canonical flag through the proxy,
+- `tools/verify-remote.py` still passes every `@remote` case against the new image. The expected
+  values come from the engine pinned in `tools/generate-expected.py`, which may differ from the
+  engine the new Edge Proxy bundles, so a disagreement here means the two engines differ.
 
 ## Licence
 
