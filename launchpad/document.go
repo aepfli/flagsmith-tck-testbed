@@ -95,6 +95,11 @@ type environmentDocument struct {
 	// is how the launchpad tells which document the proxy has loaded. SDKs ignore unknown fields,
 	// as they must for the many fields the real API sends that their models do not declare.
 	Revision uint64 `json:"launchpad_revision"`
+
+	// raw, when set, is a hand-written environment document served verbatim instead of the
+	// fields above, apart from UpdatedAt and Revision, which MarshalJSON lays over it (configs.go).
+	// value, setValue and clone delegate to it.
+	raw map[string]any
 }
 
 // translateValue maps a canonical variant value onto what Flagsmith can actually store in
@@ -329,6 +334,9 @@ func timestamp() string {
 // setValue replaces one flag's feature_state_value. It mutates d, so call it only on a document
 // that has not been published (a fresh clone); publishing stamps updated_at.
 func (d *environmentDocument) setValue(name string, value any) bool {
+	if d.raw != nil {
+		return d.rawSetValue(name, value)
+	}
 	for _, fs := range d.FeatureStates {
 		if fs.Feature.Name == name {
 			fs.Value = value
@@ -339,6 +347,9 @@ func (d *environmentDocument) setValue(name string, value any) bool {
 }
 
 func (d *environmentDocument) value(name string) (any, bool) {
+	if d.raw != nil {
+		return d.rawValue(name)
+	}
 	for _, fs := range d.FeatureStates {
 		if fs.Feature.Name == name {
 			return fs.Value, true
@@ -350,6 +361,9 @@ func (d *environmentDocument) value(name string) (any, bool) {
 // clone returns a deep copy. It decodes with UseNumber so integer values survive exactly: a plain
 // round trip through `any` would turn them into float64 and lose precision above 2^53.
 func (d *environmentDocument) clone() *environmentDocument {
+	if d.raw != nil {
+		return d.rawClone()
+	}
 	b, err := json.Marshal(d)
 	if err != nil {
 		panic(fmt.Sprintf("cloning environment document: %v", err)) // only plain JSON values in here

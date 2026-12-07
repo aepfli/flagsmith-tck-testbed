@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sync"
@@ -56,10 +57,15 @@ type testbed struct {
 func newTestbed(t *testing.T) *testbed {
 	t.Helper()
 	dir := t.TempDir()
+	// Named configurations get a directory of their own, so the proxy's config.json is not one.
+	configDir := filepath.Join(dir, "configs")
+	if err := os.Mkdir(configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	lp := &launchpad{
 		proxy:         newEdgeProxy(serverSideKey, clientSideKey, "", 1),
 		canonicalPath: canonicalFixture,
-		configDir:     dir,
+		configDir:     configDir,
 		probeTimeout:  5 * time.Second,
 	}
 	lp.proxy.configPath = filepath.Join(dir, "config.json")

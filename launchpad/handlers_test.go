@@ -97,20 +97,18 @@ func TestControlAPIMethodsAndHealth(t *testing.T) {
 	}
 }
 
-// TestStartNamedConfigWithoutChangingFlag starts a configuration that does not define
-// changing-flag. The readiness wait must not depend on any particular flag.
+// TestStartNamedConfigWithoutChangingFlag starts a raw configuration that does not define
+// changing-flag. The readiness wait must not depend on any particular flag, and the no-argument
+// /change has nothing to toggle.
 func TestStartNamedConfigWithoutChangingFlag(t *testing.T) {
 	tb := newTestbed(t)
-	cfg := `{"flags":{"only-flag":{"state":"ENABLED","variants":{"a":"x"},"defaultVariant":"a"}}}`
-	if err := os.WriteFile(filepath.Join(tb.lp.configDir, "minimal.json"), []byte(cfg), 0o644); err != nil {
-		t.Fatal(err)
+	tb.installConfig(t, exampleConfig, readExample(t))
+	mustPost(t, tb, "/start?config="+exampleConfig)
+	if v := tb.served(t, "split-flag"); v != "outside-split" {
+		t.Errorf("split-flag = %v, want outside-split", v)
 	}
-	mustPost(t, tb, "/start?config=minimal")
-	if v := tb.served(t, "only-flag"); v != "x" {
-		t.Errorf("only-flag = %v, want x", v)
-	}
-	if code, _ := tb.post(t, "/change"); code == http.StatusOK {
-		t.Error("/change succeeded on a configuration without changing-flag")
+	if code, body := tb.post(t, "/change"); code != http.StatusConflict || !strings.Contains(body, changingFlag) {
+		t.Errorf("/change on a configuration without %s: %d %s, want 409", changingFlag, code, body)
 	}
 
 	// Back to default: the probe must wait for the new document, not accept the old one.
@@ -195,7 +193,7 @@ func TestStartDiscardsChange(t *testing.T) {
 
 func TestChangeAndResetBeforeStart(t *testing.T) {
 	tb := newTestbed(t)
-	for _, path := range []string{"/change", "/reset", "/restart?seconds=0"} {
+	for _, path := range []string{"/change", "/change?flag=x&value=1", "/reset", "/restart?seconds=0"} {
 		if code, body := tb.post(t, path); code != http.StatusConflict {
 			t.Errorf("POST %s before /start: %d %s, want 409", path, code, body)
 		}

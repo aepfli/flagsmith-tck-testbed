@@ -23,9 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -206,20 +204,8 @@ func (lp *launchpad) handleEnvironmentDocument(w http.ResponseWriter, r *http.Re
 // start seeds flag state to the named configuration's baseline and ensures the proxy is running,
 // returning only once the seeded state is actually being served.
 func (lp *launchpad) start(config string) error {
-	path := lp.canonicalPath
-	if config != "" && config != "default" {
-		// A configuration is a file name in configDir, never a path.
-		if filepath.Base(config) != config || strings.HasPrefix(config, ".") {
-			return fmt.Errorf("%w %q", errUnknownConfig, config)
-		}
-		candidate := filepath.Join(lp.configDir, config+".json")
-		if _, err := os.Stat(candidate); err != nil {
-			return fmt.Errorf("%w %q", errUnknownConfig, config)
-		}
-		path = candidate
-	}
-
-	doc, err := buildDocument(path, clientSideKey)
+	// "default" is the canonical translation; any other name is a raw document (configs.go).
+	doc, err := lp.loadConfig(config)
 	if err != nil {
 		return err
 	}
@@ -305,20 +291,26 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// handleChange mutates changing-flag and returns only once the new value is served.
+// handleChange toggles changing-flag between foo and bar and returns only once the new value is
+// served. A configuration without changing-flag gets 409; /change?flag=<name>&value=<json> sets
+// any flag instead (handleChangeFlag).
 //
-// Note what this does NOT do: it does not rewrite a raw input file. flagd-testbed's /change
-// rewrites rawflags/changing-flag.json in place, so the toggled value survives a later /start --
-// state leaks across scenarios. Here /start rebuilds the document from the canonical source, so
-// the leak is structurally impossible.
+// Note what this does NOT do: it does not rewrite an input file. flagd-testbed's /change rewrites
+// rawflags/changing-flag.json in place, so the toggled value survives a later /start -- state
+// leaks across scenarios. Here /start rebuilds the document from its source (the canonical set or
+// the named config file), so the leak is structurally impossible.
 func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("flag") { // POST /change?flag=<name>&value=<json> (configs.go)
+		lp.handleChangeFlag(w, r)
+		return
+	}
 	snap, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
 		if cur == nil {
 			return nil, errNotStarted
 		}
 		v, ok := cur.value(changingFlag)
 		if !ok {
-			return nil, fmt.Errorf("configuration has no %s to change", changingFlag)
+			return nil, fmt.Errorf("%w: the current configuration has no %s; use /change?flag=<name>&value=<json>", errNoChangingFlag, changingFlag)
 		}
 		next := "bar"
 		if fmt.Sprint(v) == "bar" {
@@ -365,16 +357,20 @@ func (lp *launchpad) handleReset(w http.ResponseWriter, r *http.Request) {
 }
 
 var (
-	errNotStarted    = errors.New("not started: call /start first")
-	errUnknownConfig = errors.New("unknown configuration")
+	errNotStarted     = errors.New("not started: call /start first")
+	errUnknownConfig  = errors.New("unknown configuration")
+	errUnknownFlag    = errors.New("unknown flag")
+	errNoChangingFlag = errors.New("nothing to toggle")
 )
 
 func statusFor(err error) int {
 	switch {
-	case errors.Is(err, errNotStarted):
+	case errors.Is(err, errNotStarted), errors.Is(err, errNoChangingFlag):
 		return http.StatusConflict
 	case errors.Is(err, errUnknownConfig):
 		return http.StatusBadRequest
+	case errors.Is(err, errUnknownFlag):
+		return http.StatusNotFound
 	}
 	return http.StatusInternalServerError
 }
