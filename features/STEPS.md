@@ -17,6 +17,7 @@ listed here. To add a step, add it to both.
 | `bucketing-multivariate.feature` | `@flagsmith-bucketing` | `bucketing-multivariate` | Which variant an identity lands on, across UUIDs, case variants, Unicode and a 1 KB identifier. |
 | `bucketing-weights.feature` | `@flagsmith-bucketing` | `bucketing-weights` | Zero, uneven, under-100% and single-variant weights, at their exact boundaries. |
 | `bucketing-reweight.feature` | `@flagsmith-bucketing` | `bucketing-reweight-before`, `-after` | Changing a weight moves exactly the identities hashed into the moved range. |
+| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split. |
 | `bucketing-percentage-split.feature` | `@flagsmith-bucketing` | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100, including a hash of exactly 50 (`<=`, not `<`). |
 | `override-priority.feature` | `@flagsmith-override-priority` | `overrides-priority` | Identity override over segment override over environment default; segment priority; ties; enabled state. |
 | `operators.feature` | `@flagsmith-operators` | `operators` | Every segment condition operator, fed a trait as String, Integer, Float and Boolean. |
@@ -56,6 +57,9 @@ Connection details (Edge Proxy URL, control API, the fixed server-side key
 | `@identity-overrides` | Scenario | Exercises the document's `identity_overrides` section itself: exact identifier match (no case folding, trimming or prefix match), and an identifier containing a comma. Run it. Local mode needs an SDK that maps `identity_overrides` from the environment document; an SDK version that does not may exclude it, and must say so. |
 | `@disabled-value` | Scenario | Reads the configured value of a disabled flag. **OpenFeature harnesses exclude it**: a provider must return the caller's default for a disabled flag. Plain SDK harnesses run it. |
 | `@integral-float` | Examples | Rows pass a Float with an integral value (`5.0`) and need it to reach the engine as a float, distinct from Integer `5`. A runtime with one number type (JavaScript) cannot express that, and neither can a client whose JSON encoder writes `5.0` as `5` (Go's `encoding/json`) in `@remote`. A harness that cannot keep the two apart excludes the tag and says so. Sent as `5`, two rows change outcome at the Edge Proxy (`regex-digits`, `in-5-6-7`). |
+| `@float-boundary` | Scenario | Targets float32 hashing: a hash 2e-6 below a 99.99 variant boundary, which float32 rounds onto the boundary. Run it; the tag only names the bug class. |
+| `@variant-without-id` | Scenario | Targets the variant order when a multivariate value has no `id`: the engine orders by the full 128-bit `mv_fs_value_uuid`. Run it; the tag only names the bug class. |
+| `@decimal-threshold` | Scenario | Targets a `PERCENTAGE_SPLIT` threshold of `33.33` parsed as an integer. Run it; the tag only names the bug class. |
 | `@polling` | Scenario | Needs a client that refreshes the environment document by itself, in the background, at a configurable interval. **PHP excludes it** (see [Refresh intervals](#refresh-intervals)). |
 
 A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-features.py` rejects it.
@@ -84,12 +88,20 @@ A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-featur
 Each step evaluates the flag from the previous step, as a string, and keeps the result (value,
 enabled state, reason) for the `Then` steps.
 
+**Traits are top-level context attributes.** An OpenFeature harness passes every trait as a
+top-level attribute of the evaluation context, beside the targeting key:
+`{targetingKey: "<identifier>", "<key>": <value>}`. That is how OpenFeature carries user attributes,
+and it is what these steps mean. It never nests them in a `traits` object or any other
+provider-specific shape. A provider that reads traits only from somewhere else (the JS provider
+reads only `context.traits`) fails the trait rows. That is a provider bug the scenarios exist to
+expose, and the harness must not work around it.
+
 | Step | OpenFeature harness | Plain SDK harness |
 | --- | --- | --- |
 | `When the flag is evaluated for identity "<identifier>"` | Context: targeting key `<identifier>`, nothing else. | `get_identity_flags(<identifier>)` with no traits, then the flag. |
-| `When the flag is evaluated for identity "<identifier>" with trait "<key>" = "<value>"` | As above, plus one context attribute `<key>` = `<value>` (a string). | As above, with exactly one trait `<key>` whose value is the string `<value>`. |
-| `When the flag is evaluated for identity "<identifier>" with traits "<key1>" = "<value1>" and "<key2>" = "<value2>"` | As above, with exactly these two string attributes. | As above, with exactly these two string traits. |
-| `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | One context attribute of that type. `<type>` uses the TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). Where a provider reads traits from somewhere other than top-level attributes (the JS provider reads `context.traits`), put the trait there, with its type. | One trait whose value is the language's native value of that type. |
+| `When the flag is evaluated for identity "<identifier>" with trait "<key>" = "<value>"` | As above, plus one top-level context attribute `<key>` = `<value>` (a string). | As above, with exactly one trait `<key>` whose value is the string `<value>`. |
+| `When the flag is evaluated for identity "<identifier>" with traits "<key1>" = "<value1>" and "<key2>" = "<value2>"` | As above, with exactly these two top-level string attributes. | As above, with exactly these two string traits. |
+| `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | One top-level context attribute of that type. `<type>` uses the TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). | One trait whose value is the language's native value of that type. |
 | `When the flag is evaluated for identity "<identifier>" with <type> trait "<key>" = "<value>"` | The same step as `with trait "<key>" of type "<type>"`, with `<type>` unquoted (`String`, `Boolean` or `Integer`). | Same. |
 | `When the flag is evaluated without an identity` | Context with no targeting key and no attributes. | `get_environment_flags()`, then the flag. Remote mode: `GET /api/v1/flags/`. |
 
