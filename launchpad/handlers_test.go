@@ -57,9 +57,43 @@ func TestStartWithoutConfigMeansDefault(t *testing.T) {
 
 func TestStartUnknownConfig(t *testing.T) {
 	tb := newTestbed(t)
-	code, body := tb.post(t, "/start?config=nope")
-	if code != http.StatusBadRequest || !strings.Contains(body, "unknown configuration") {
-		t.Fatalf("got %d %s, want 400 unknown configuration", code, body)
+	// A real file outside configDir must not be reachable by name.
+	outside := filepath.Join(filepath.Dir(tb.lp.configDir), "outside.json")
+	_ = os.WriteFile(outside, []byte(`{"flags":{}}`), 0o644)
+	for _, name := range []string{"nope", "../outside", ".hidden", "a%2Fb"} {
+		code, body := tb.post(t, "/start?config="+name)
+		var e struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal([]byte(body), &e)
+		if code != http.StatusBadRequest || !strings.Contains(e.Message, "unknown configuration") {
+			t.Errorf("config %q: got %d %s, want 400 with an Error message", name, code, body)
+		}
+	}
+}
+
+func TestControlAPIMethodsAndHealth(t *testing.T) {
+	tb := newTestbed(t)
+	for _, path := range []string{"/start", "/stop", "/restart", "/change", "/reset"} {
+		resp, err := http.Get(tb.control.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusMethodNotAllowed {
+			t.Errorf("GET %s: %d, want 405", path, resp.StatusCode)
+		}
+	}
+	resp, err := http.Get(tb.control.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var h struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&h); err != nil || resp.StatusCode != http.StatusOK || h.Status != "ok" {
+		t.Errorf("/healthz: %d %+v %v, want 200 {\"status\":\"ok\"}", resp.StatusCode, h, err)
 	}
 }
 
@@ -221,8 +255,10 @@ func TestRestartPreservesChange(t *testing.T) {
 	if v := tb.served(t, changingFlag); v != "bar" {
 		t.Errorf("changing-flag = %v after /restart, want bar (preserved)", v)
 	}
-	if code, _ := tb.post(t, "/restart?seconds=x"); code != http.StatusBadRequest {
-		t.Errorf("/restart?seconds=x: %d, want 400", code)
+	for _, q := range []string{"x", "-1"} {
+		if code, _ := tb.post(t, "/restart?seconds="+q); code != http.StatusBadRequest {
+			t.Errorf("/restart?seconds=%s: %d, want 400", q, code)
+		}
 	}
 }
 

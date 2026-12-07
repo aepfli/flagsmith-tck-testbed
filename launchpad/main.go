@@ -23,7 +23,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -102,15 +104,18 @@ func main() {
 func (lp *launchpad) routes() http.Handler {
 	mux := http.NewServeMux()
 	// Upstream: what the Edge Proxy polls.
-	mux.HandleFunc("/api/v1/environment-document/", lp.handleEnvironmentDocument)
-	mux.HandleFunc("/api/v1/environment-document", lp.handleEnvironmentDocument)
-	// Control API.
-	mux.HandleFunc("/start", lp.handleStart)
-	mux.HandleFunc("/stop", lp.handleStop)
-	mux.HandleFunc("/restart", lp.handleRestart)
-	mux.HandleFunc("/change", lp.handleChange)
-	mux.HandleFunc("/reset", lp.handleReset)
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+	mux.HandleFunc("GET /api/v1/environment-document/", lp.handleEnvironmentDocument)
+	mux.HandleFunc("GET /api/v1/environment-document", lp.handleEnvironmentDocument)
+	// Control API. Every operation is a POST; anything else gets 405 from the mux.
+	mux.HandleFunc("POST /start", lp.handleStart)
+	mux.HandleFunc("POST /stop", lp.handleStop)
+	mux.HandleFunc("POST /restart", lp.handleRestart)
+	mux.HandleFunc("POST /change", lp.handleChange)
+	mux.HandleFunc("POST /reset", lp.handleReset)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
+	})
 
 	return mux
 }
@@ -203,9 +208,13 @@ func (lp *launchpad) handleEnvironmentDocument(w http.ResponseWriter, r *http.Re
 func (lp *launchpad) start(config string) error {
 	path := lp.canonicalPath
 	if config != "" && config != "default" {
-		candidate := fmt.Sprintf("%s/%s.json", lp.configDir, config)
+		// A configuration is a file name in configDir, never a path.
+		if filepath.Base(config) != config || strings.HasPrefix(config, ".") {
+			return fmt.Errorf("%w %q", errUnknownConfig, config)
+		}
+		candidate := filepath.Join(lp.configDir, config+".json")
 		if _, err := os.Stat(candidate); err != nil {
-			return fmt.Errorf("unknown configuration %q", config)
+			return fmt.Errorf("%w %q", errUnknownConfig, config)
 		}
 		path = candidate
 	}
@@ -246,7 +255,7 @@ func (lp *launchpad) handleStart(w http.ResponseWriter, r *http.Request) {
 		config = "default"
 	}
 	if err := lp.start(config); err != nil {
-		writeError(w, http.StatusBadRequest, err)
+		writeError(w, statusFor(err), err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -261,11 +270,15 @@ func (lp *launchpad) handleStop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
-	seconds := 0
+	seconds := 5 // the control API's default
 	if s := r.URL.Query().Get("seconds"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, fmt.Errorf("seconds: %w", err))
+			return
+		}
+		if n < 0 {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("seconds must not be negative"))
 			return
 		}
 		seconds = n
@@ -351,11 +364,17 @@ func (lp *launchpad) handleReset(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-var errNotStarted = errors.New("not started: call /start first")
+var (
+	errNotStarted    = errors.New("not started: call /start first")
+	errUnknownConfig = errors.New("unknown configuration")
+)
 
 func statusFor(err error) int {
-	if errors.Is(err, errNotStarted) {
+	switch {
+	case errors.Is(err, errNotStarted):
 		return http.StatusConflict
+	case errors.Is(err, errUnknownConfig):
+		return http.StatusBadRequest
 	}
 	return http.StatusInternalServerError
 }
@@ -364,5 +383,6 @@ func writeError(w http.ResponseWriter, code int, err error) {
 	log.Printf("error: %v", err)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+	// The control API's Error schema: {"message": "..."}.
+	_ = json.NewEncoder(w).Encode(map[string]string{"message": err.Error()})
 }
