@@ -19,7 +19,7 @@ Feature: Flagsmith: bucketing precision
   # The tags only name what a scenario targets; a harness runs them all. The hash column shows
   # eight decimals here, because the rows that matter differ from the boundary in the sixth.
   #
-  # Config: launchpad/configs/bucketing-precision.json
+  # Config: configs/bucketing-precision.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

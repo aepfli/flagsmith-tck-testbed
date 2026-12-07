@@ -12,7 +12,7 @@ listed here. To add a step, add it to both.
 
 ## Files
 
-| Feature | Group tag | Configs (`launchpad/configs/`) | What it pins |
+| Feature | Group tag | Configs (`configs/`) | What it pins |
 | --- | --- | --- | --- |
 | `bucketing-multivariate.feature` | `@flagsmith-bucketing` | `bucketing-multivariate` | Which variant an identity lands on, across UUIDs, case variants, Unicode and a 1 KB identifier. |
 | `bucketing-weights.feature` | `@flagsmith-bucketing` | `bucketing-weights` | Zero, uneven, under-100% and single-variant weights, at their exact boundaries. |

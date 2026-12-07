@@ -38,7 +38,8 @@ jobs:
       # The launchpad's unit tests come before any image is built: they cover the control API
       # contract and the copy-on-write publish path against a fake proxy, so a regression fails
       # here in seconds instead of in the smoke test. They read ../flags/canonical-flags.json and
-      # supervise `sleep` as a stand-in for the Edge Proxy, both of which the runner provides.
+      # ../configs, and supervise `sleep` as a stand-in for the Edge Proxy, all of which the runner
+      # provides.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: launchpad/go.mod

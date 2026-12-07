@@ -182,7 +182,7 @@ The Edge Proxy itself always listens on `:8000`, with endpoint caches disabled.
 Flagsmith **environment document**, the payload the real API serves from
 `GET /api/v1/environment-document/`. These are for Flagsmith behaviour the canonical set cannot
 express: multivariate weights, percentage splits, segment overrides and their priority, identity
-overrides. [`launchpad/configs/multivariate-segments.json`](launchpad/configs/multivariate-segments.json)
+overrides. [`configs/multivariate-segments.json`](configs/multivariate-segments.json)
 is a worked example.
 
 The document is served **verbatim**, apart from two top-level fields the launchpad sets on every
@@ -217,7 +217,7 @@ and still evaluate wrongly, or fail only in an SDK's local evaluation.
 ## Flagsmith features
 
 [`features/`](features) holds Gherkin features for Flagsmith behaviour the canonical TCK does not
-ask about. Each one starts a named configuration from `launchpad/configs/` and pins one thing every
+ask about. Each one starts a named configuration from `configs/` and pins one thing every
 Flagsmith SDK has to get the same, in local evaluation and through the Edge Proxy:
 
 | Feature | Covers |

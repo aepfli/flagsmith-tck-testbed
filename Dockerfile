@@ -19,7 +19,7 @@ FROM flagsmith/edge-proxy:2.24.0@sha256:d85d754fc2a0e587f0a7928226a2b283792dc9db
 USER root
 COPY --from=builder /launchpad /launchpad
 COPY flags/ /flags/
-COPY launchpad/configs/ /configs/
+COPY configs/ /configs/
 # The launchpad renders the Edge Proxy's config.json at startup, so /app must be writable by the
 # unprivileged user the base image runs as.
 RUN mkdir -p /app && chown -R nobody /app /flags /configs

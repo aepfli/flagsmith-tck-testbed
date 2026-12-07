@@ -328,7 +328,7 @@ func assertSameJSON(t *testing.T, got, want string) {
 func TestDocumentTimestampsAreUTCWithZone(t *testing.T) {
 	for _, config := range []string{defaultConfig, exampleConfig} {
 		t.Run(config, func(t *testing.T) {
-			lp := &launchpad{canonicalPath: canonicalFixture, configDir: "configs"}
+			lp := &launchpad{canonicalPath: canonicalFixture, configDir: "../configs"}
 			doc, err := lp.loadConfig(config)
 			if err != nil {
 				t.Fatal(err)

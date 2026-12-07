@@ -8,12 +8,12 @@ Feature: Flagsmith: changing a weight moves only the expected identities
   # beta, so a walk that compares hash <= start + weight wrongly serves alpha.
   #
   # Two configs, not /change: /change?flag=&value= sets the environment-level value only and
-  # cannot express a weight. launchpad/configs/bucketing-reweight-before.json and
+  # cannot express a weight. configs/bucketing-reweight-before.json and
   # bucketing-reweight-after.json differ in percentage_allocation and nothing else (same
   # django_id, same multivariate value ids). The second Given starts the second config and
   # replaces the client, so no document is cached across the change.
   #
-  # Config: launchpad/configs/bucketing-reweight-before.json, bucketing-reweight-after.json
+  # Config: configs/bucketing-reweight-before.json, bucketing-reweight-after.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
