@@ -130,7 +130,9 @@
             },
             "enabled": true,
             "feature_state_value": "segment-control",
-            "feature_segment": null,
+            "feature_segment": {
+              "priority": 0
+            },
             "multivariate_feature_state_values": [
               {
                 "id": 3011,

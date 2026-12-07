@@ -10,14 +10,22 @@ Rows tagged `integral-float` go into a separate `@integral-float` Examples block
 with an integral value (5.0) and expect it to stay distinct from Integer 5 all the way into the
 engine. A runtime with a single number type (JavaScript), or a JSON encoder that writes 5.0 as 5
 (Go's encoding/json), cannot express that, so a harness may exclude the tag and say so.
+
+Rows whose expected value is a type-coercion choice of the Python engine, which
+Flagsmith/engine-test-data#44 is still settling for every engine, are tagged
+`engine-reference-debated` (see debated()). The tag is computed, never written in ROWS, and a row may
+carry both tags. Rows with the same tags share one Examples block.
 """
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
-from typing import Optional
+from typing import Iterator, Optional
 
-from .common import load_document, offline_client, table, typed
+import flag_engine.segments.evaluator as _evaluator
+
+from .common import load_document, offline_client, record, table, typed
 
 FEATURES = ("operators.feature",)
 CONFIG = "operators"
@@ -29,13 +37,63 @@ DOCUMENT = load_document(CONFIG)
 CLIENT = offline_client(DOCUMENT)
 
 
-def evaluate(flag: str, traits: Optional[dict] = None, identity: str = IDENTITY) -> str:
+def evaluate(flag: str, traits: Optional[dict] = None, identity: str = IDENTITY, record_it: bool = True) -> str:
+    if record_it:
+        record(CONFIG, flag, identity, traits)
     return str(CLIENT.get_identity_flags(identity, traits=traits or {}).get_feature_value(flag))
 
 
 def condition(flag: str) -> dict:
     seg = next(s for s in DOCUMENT["project"]["segments"] if s["name"] == flag)
     return seg["rules"][0]["rules"][0]["conditions"][0]
+
+
+DEBATED = "engine-reference-debated"
+BOOLEAN_TEXT = {"true", "false"}
+STRING_OPERATORS = {"CONTAINS", "NOT_CONTAINS"}
+
+
+@contextlib.contextmanager
+def _strings_stay_strings() -> Iterator[None]:
+    """The reference engine with one rule switched off: a String trait that looks like a number
+    stays a string (flag_engine.context.mappers.map_any_value_to_context_value, "replicate
+    pydantic V1"). Only for debated(); never for an expected value."""
+    original = _evaluator.map_any_value_to_context_value
+    _evaluator.map_any_value_to_context_value = lambda v: v if isinstance(v, str) else original(v)
+    try:
+        yield
+    finally:
+        _evaluator.map_any_value_to_context_value = original
+
+
+def debated(flag: str, kind: str, key: str, text: str, expected: str) -> bool:
+    """Whether a row's expected value rests on a coercion question Flagsmith/engine-test-data#44
+    has open, so another engine may answer differently without an SDK bug:
+
+      * a String trait that looks like a number is compared as a number, and the answer would differ
+        if it stayed text ("3123" CONTAINS "12" is out, "9" > "10" is false);
+      * a Boolean trait meets a condition value that is not "true"/"false" (the condition is cast to
+        a boolean, or the boolean used as a number), or a number meets "true"/"false";
+      * a Float meets IN, or an integral Float meets REGEX: the answer depends on the float's text
+        ("5.0", not "5"), which differs between languages (a Boolean's text is covered above);
+      * a number meets CONTAINS, NOT_CONTAINS or a :semver value, which need a string.
+
+    IS_SET and IS_NOT_SET only ask whether the trait is there, so no row of theirs is debated.
+    """
+    cond = condition(flag)
+    operator, value = cond["operator"], str(cond["value"])
+    if operator in ("IS_SET", "IS_NOT_SET"):
+        return False
+    if kind == "String":
+        with _strings_stay_strings():
+            return evaluate(flag, {key: text}, record_it=False) != expected
+    if kind == "Boolean":
+        return value.lower() not in BOOLEAN_TEXT
+    if value.lower() in BOOLEAN_TEXT:
+        return True
+    if kind == "Float" and (operator == "IN" or operator == "REGEX" and float(text).is_integer()):
+        return True
+    return operator in STRING_OPERATORS or value.endswith(":semver")
 
 
 @dataclass
@@ -219,21 +277,22 @@ CASES: list[dict] = []
 def operator_block(flag: str, indent: str) -> list[str]:
     cond = condition(flag)
     with_key = any(r.key for r in ROWS[flag])
-    groups: dict[str, list[list[str]]] = {}
+    groups: dict[tuple[str, ...], list[list[str]]] = {}
     for r in ROWS[flag]:
         key = r.key or cond["property_"]
         expected = evaluate(flag, {key: typed(r.type, r.value)})
+        tags = tuple(t for t in (r.tag, DEBATED if debated(flag, r.type, key, r.value, expected) else "") if t)
         CASES.append({"flag": flag, "operator": cond["operator"], "condition": cond["value"],
                        "trait": key, "type": r.type, "value": r.value, "expected": expected,
-                       "tag": r.tag, "why": r.why})
-        groups.setdefault(r.tag, []).append(([key] if with_key else []) + [r.type, r.value, expected, r.why])
+                       "tag": " ".join(tags), "why": r.why})
+        groups.setdefault(tags, []).append(([key] if with_key else []) + [r.type, r.value, expected, r.why])
     header = (["key"] if with_key else []) + ["type", "value", "expected", "why"]
     out: list[str] = []
-    for tag, rows in groups.items():
+    for tags, rows in sorted(groups.items(), key=lambda g: (len(g[0]), g[0])):
         if out:
             out.append("")
-        if tag:
-            out.append(indent + f"@{tag}")
+        if tags:
+            out.append(indent + " ".join(f"@{t}" for t in tags))
         out.append(indent + "Examples:")
         out.extend(table(header, rows, indent + "  "))
     return out

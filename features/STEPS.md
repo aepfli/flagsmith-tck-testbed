@@ -7,8 +7,10 @@ each. The wording is neutral on purpose: two kinds of harness implement the same
   The steps that overlap with the OpenFeature provider TCK use the TCK's wording and meaning.
 - A **plain SDK harness** drives a Flagsmith SDK directly, in the style of Flagsmith/sdk-spec.
 
-`tools/check-features.py` holds the same list as patterns and fails CI on a step or tag that is not
-listed here. To add a step, add it to both.
+`tools/check-features.py` holds the same steps as patterns and fails CI on a step that is not
+listed here; to add a step, add it to both. It reads the allowed tags from the [Tags](#tags) table
+itself, so a new tag needs only its row there. It also fails on a step that names a config
+`configs/` does not have.
 
 ## Files
 
@@ -17,10 +19,11 @@ listed here. To add a step, add it to both.
 | `bucketing-multivariate.feature` | `@flagsmith-bucketing` | `bucketing-multivariate` | Which variant an identity lands on, across UUIDs, case variants, Unicode and a 1 KB identifier. |
 | `bucketing-weights.feature` | `@flagsmith-bucketing` | `bucketing-weights` | Zero, uneven, under-100% and single-variant weights, at their exact boundaries. |
 | `bucketing-reweight.feature` | `@flagsmith-bucketing` | `bucketing-reweight-before`, `-after` | Changing a weight moves exactly the identities hashed into the moved range. |
-| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split. |
+| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split, the scaling by 9998 at a 75 boundary, and the re-hash of a hash of exactly 100. |
 | `bucketing-percentage-split.feature` | `@flagsmith-bucketing` | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100, including a hash of exactly 50 (`<=`, not `<`). |
 | `override-priority.feature` | `@flagsmith-override-priority` | `overrides-priority` | Identity override over segment override over environment default; segment priority; ties; enabled state. |
 | `operators.feature` | `@flagsmith-operators` | `operators` | Every segment condition operator, fed a trait as String, Integer, Float and Boolean. |
+| `segment-rules.feature` | `@flagsmith-segment-rules` | `segment-rules` | ANY, NONE and ALL over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh.feature` | `@flagsmith-refresh` | `refresh-before`, `refresh-after` | A running client sees a changed value, segment override and segment rule. |
 
 ## How a harness runs a scenario
@@ -59,14 +62,17 @@ Connection details (Edge Proxy URL, control API, the fixed server-side key
 | --- | --- | --- |
 | `@local` | Scenario | Run with the SDK evaluating locally: it fetches the environment document (`GET /api/v1/environment-document/`, server-side key) and runs its own engine. OpenFeature: the provider in local-evaluation mode. |
 | `@remote` | Scenario | Run with the SDK evaluating remotely against the Edge Proxy (`GET /api/v1/flags/`, `POST /api/v1/identities/`). |
-| `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
+| `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-segment-rules`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
 | `@priority-tie` | Scenario | Two matching segment overrides with equal priority; the engine keeps the first in `project.segments` order. Run it. A harness whose SDK documents another tie rule may exclude it, and must say so. |
 | `@identity-overrides` | Scenario | Exercises the document's `identity_overrides` section itself: exact identifier match (no case folding, trimming or prefix match), and an identifier containing a comma. Run it. Local mode needs an SDK that maps `identity_overrides` from the environment document; an SDK version that does not may exclude it, and must say so. |
 | `@disabled-value` | Scenario | Reads the configured value of a disabled flag, which **only a plain SDK harness can read**. **Every OpenFeature harness excludes it** (e.g. `@local and not @disabled-value`): a provider must return the caller's default for a disabled flag, so no OpenFeature API exposes the value. Plain SDK harnesses run it. Every scenario with the step `Then the disabled flag's configured value should be` carries this tag, and no other step needs it. |
 | `@integral-float` | Examples | Rows pass a Float with an integral value (`5.0`) and need it to reach the engine as a float, distinct from Integer `5`. A runtime with one number type (JavaScript) cannot express that, and neither can a client whose JSON encoder writes `5.0` as `5` (Go's `encoding/json`) in `@remote`. A harness that cannot keep the two apart excludes the tag and says so. Sent as `5`, two rows change outcome at the Edge Proxy (`regex-digits`, `in-5-6-7`). |
+| `@engine-reference-debated` | Examples | Rows whose expected value is the Python reference engine's answer to a type-coercion question Flagsmith has not settled for every engine ([engine-test-data#44](https://github.com/Flagsmith/engine-test-data/issues/44)): a number-like String trait compared as a number (`"3123"` CONTAINS `"12"` is out), a Boolean against a condition that is not `true`/`false`, a Float in `IN`, and similar. Run them: they are today's reference behaviour, and the Edge Proxy serves them. An SDK whose engine disagrees may be right; a harness may report these rows apart, or exclude the tag and say so. Only `operators.feature` has them. |
 | `@float-boundary` | Scenario | Targets float32 hashing: a hash 2e-6 below a 99.99 variant boundary, which float32 rounds onto the boundary. Run it; the tag only names the bug class. |
 | `@variant-without-id` | Scenario | Targets the variant order when a multivariate value has no `id`: the engine orders by the full 128-bit `mv_fs_value_uuid`. Run it; the tag only names the bug class. |
 | `@decimal-threshold` | Scenario | Targets a `PERCENTAGE_SPLIT` threshold of `33.33` parsed as an integer. Run it; the tag only names the bug class. |
+| `@hash-scaling` | Scenario | Targets the bucket's scaling: `md5 % 9999` divided by 9998, not 9999. Bucket 7499 is 75.0050, just above a 75 boundary, and 74.9975 under the off-by-one. Run it; the tag only names the bug class. |
+| `@hash-100` | Scenario | Targets the re-hash: an identity whose bucket scales to exactly 100 is hashed again with its ids repeated. An SDK that keeps 100 serves the control value or leaves the identity out of a split. Run it; the tag only names the bug class. |
 | `@polling` | Scenario | Needs a client that refreshes the environment document by itself, in the background, at a configurable interval. **PHP excludes it** (see [Refresh intervals](#refresh-intervals)). |
 
 A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-features.py` rejects it.
@@ -153,10 +159,23 @@ Python providers take a client the harness builds, so the harness sets the optio
 
 Every expected value is generated from the exact environment document the scenario starts with, by
 [`tools/generate-expected.py`](../tools/generate-expected.py) (the Flagsmith Python SDK and
-flagsmith-flag-engine, pinned, which is what the Edge Proxy runs). It rewrites only what sits
+flagsmith-flag-engine, pinned in that file). It rewrites only what sits
 between `# BEGIN GENERATED <name>` and `# END GENERATED <name>`: an Examples table, or a single
 `Then the flag value should be` step. Edit the generator's inputs or the config, never a generated
 block. `refresh.feature` has no generated blocks: its values are the configs' literal values.
+
+The generator also checks the steps around each block. It replays every scenario through the
+reference client, step by step, and fails if a `Then` does not hold, or if a step evaluates a
+config, flag, identity or trait (with its type) that the block's generator did not evaluate. So
+editing a step without regenerating, or regenerating from inputs the steps do not use, fails
+`--check` even when the value happens to stay the same.
+
+The pins are the libraries the Edge Proxy runs, not necessarily its versions: the image's Edge
+Proxy brings its own (edge-proxy 2.24.0 runs flagsmith 6.2.2 and flagsmith-flag-engine 11.1.1).
+An expected value is what the **Python reference engine** computes at the pins. CI shows that the
+image serves the same: it prints the versions the image runs and runs every `@remote` row against
+it (`tools/verify-remote.py`). Where engines in other languages may legitimately disagree, the rows
+are tagged `@engine-reference-debated`.
 
 Columns no step reads (`hash`, `why`, `what changed`) are documentation: the bucket percentage the
 reference engine computed, and why the row exists.

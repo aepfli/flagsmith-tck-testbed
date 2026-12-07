@@ -30,7 +30,7 @@ from typing import Any, Callable, Optional
 
 from flag_engine.utils.hashing import get_hashed_percentage_for_object_ids
 
-from .common import load_document, offline_client
+from .common import load_document, offline_client, record
 from .common import table as _table
 
 FEATURES = ("bucketing-*.feature",)
@@ -68,6 +68,7 @@ class Config:
         return self.document["api_key"]
 
     def evaluate(self, flag: str, identifier: str, traits: Optional[dict] = None) -> str:
+        record(self.name, flag, identifier, traits)
         flags = self.client.get_identity_flags(identifier, traits=traits or {})
         value = str(flags.get_feature_value(flag))
         case = {"config": self.name, "flag": flag, "identity": identifier, "traits": traits or {}, "value": value}
@@ -122,6 +123,26 @@ def pct(*ids: str) -> float:
     return get_hashed_percentage_for_object_ids(list(ids))
 
 
+def bucket(*ids: str) -> int:
+    """md5 of the joined ids, mod 9999: the engine's bucket, 0..9998, before scaling."""
+    return int(hashlib.md5(",".join(ids).encode("utf-8")).hexdigest(), 16) % 9999
+
+
+def pct_9999(*ids: str) -> float:
+    """An off-by-one scaling: the bucket divided by 9999 instead of 9998."""
+    return bucket(*ids) / 9999 * 100
+
+
+def pct_no_rehash(*ids: str) -> float:
+    """The reference scaling, but bucket 9998 (exactly 100) kept instead of re-hashed."""
+    return bucket(*ids) / 9998 * 100
+
+
+def rehashed(*ids: str) -> bool:
+    """Whether the engine re-hashes: the first bucket is 9998, which scales to exactly 100."""
+    return bucket(*ids) == 9998
+
+
 # --- searches ------------------------------------------------------------------------------------
 
 
@@ -152,7 +173,7 @@ REPORTS: list[Report] = []
 
 def mv_rows(cfg: Config, flag: str, identities: list[tuple[str, str]], indent: str, name: str) -> list[str]:
     key = cfg.feature_key(flag)
-    rows, wrong = [], {"bare identifier": 0, "server-side key": 0, "document order": 0}
+    rows, wrong = [], {"bare identifier": 0, "server-side key": 0, "document order": 0, "scale /9999": 0, "no re-hash": 0}
     for identifier, why in identities:
         value = cfg.evaluate(flag, identifier)
         h = pct(key, f"{cfg.api_key}_{identifier}")
@@ -160,6 +181,8 @@ def mv_rows(cfg: Config, flag: str, identities: list[tuple[str, str]], indent: s
         wrong["bare identifier"] += cfg.mv_value_for(flag, pct(key, identifier)) != value
         wrong["server-side key"] += cfg.mv_value_for(flag, pct(key, f"{SERVER_SIDE_KEY}_{identifier}")) != value
         wrong["document order"] += cfg.mv_value_for(flag, h, order="document") != value
+        wrong["scale /9999"] += cfg.mv_value_for(flag, pct_9999(key, f"{cfg.api_key}_{identifier}")) != value
+        wrong["no re-hash"] += cfg.mv_value_for(flag, pct_no_rehash(key, f"{cfg.api_key}_{identifier}")) != value
         rows.append([identifier, value, fmt(h), why])
     REPORTS.append(Report(name, len(rows), wrong))
     return table(["identity", "value", "hash", "why"], rows, indent)
@@ -265,11 +288,13 @@ def gen_reweight(indent: str) -> list[str]:
     ]
     ids = [(search(p, discriminating_mv(after, flag, lo, hi)), why) for lo, hi, why in wanted]
     ids.insert(5, (search(p, exact_mv(after, flag, 50.0)), "exactly 50: [50, 100) is beta, stays beta"))
-    rows, wrong = [], {"bare identifier": 0}
+    rows, wrong = [], {"bare identifier": 0, "scale /9999": 0}
     for identifier, why in ids:
         b, a = before.evaluate(flag, identifier), after.evaluate(flag, identifier)
         h = pct(key, f"{before.api_key}_{identifier}")
         wrong["bare identifier"] += after.mv_value_for(flag, pct(key, identifier)) != a
+        wrong["scale /9999"] += (before.mv_value_for(flag, pct_9999(key, f"{before.api_key}_{identifier}")) != b
+                                 or after.mv_value_for(flag, pct_9999(key, f"{after.api_key}_{identifier}")) != a)
         rows.append([identifier, b, a, fmt(h), why])
     moved = [r for r in rows if r[1] != r[2]]
     assert all(30 <= float(r[3]) < 50 for r in moved) and len(moved) >= 3
@@ -297,7 +322,7 @@ def gen_split(flag: str, segment: str, wanted: list[tuple[Callable[[float], bool
         ids = [(search(flag, discriminating(t)), why) for t, why in wanted]
         ids += [(search(flag, lambda i, x=x: pct(sid, f"{cfg.api_key}_{i}") == x), why) for x, why in exact]
         ids.sort(key=lambda r: pct(sid, f"{cfg.api_key}_{r[0]}"))
-        rows, wrong = [], {"bare identifier": 0, "strict <": 0}
+        rows, wrong = [], {"bare identifier": 0, "strict <": 0, "scale /9999": 0, "no re-hash": 0}
         if threshold != int(threshold):
             wrong["integer threshold"] = 0
         for identifier, why in ids:
@@ -306,6 +331,8 @@ def gen_split(flag: str, segment: str, wanted: list[tuple[Callable[[float], bool
             assert (value == "in") == (h <= threshold), (identifier, value, h)
             wrong["bare identifier"] += (pct(sid, identifier) <= threshold) != (value == "in")
             wrong["strict <"] += (h < threshold) != (value == "in")
+            wrong["scale /9999"] += (pct_9999(sid, f"{cfg.api_key}_{identifier}") <= threshold) != (value == "in")
+            wrong["no re-hash"] += (pct_no_rehash(sid, f"{cfg.api_key}_{identifier}") <= threshold) != (value == "in")
             if "integer threshold" in wrong:
                 wrong["integer threshold"] += (h <= int(threshold)) != (value == "in")
             rows.append([identifier, value, f"{h:.{digits}f}", why])
@@ -393,6 +420,62 @@ def gen_mv_no_id(indent: str) -> list[str]:
     return table(["identity", "value", "hash", "why"], rows, indent)
 
 
+def gen_mv_scaling(indent: str) -> list[str]:
+    """mv-75-25: a 75 / 25 split. Bucket 7499 scales to 75.0050 (b), but 74.9975 (a) if an SDK
+    divides by 9999 instead of 9998; bucket 7498 is 74.9950 either way (a)."""
+    cfg = Config.load("bucketing-precision")
+    flag = "mv-75-25"
+    key = cfg.feature_key(flag)
+    b = lambda i: bucket(key, f"{cfg.api_key}_{i}")
+    ids = [
+        (search(flag, lambda i: b(i) == 7498), "bucket 7498: 74.9950, a under either scaling"),
+        (search(flag, lambda i: b(i) == 7499), "bucket 7499: 75.0050, b; / 9999 gives 74.9975, a"),
+        (search(flag, lambda i: 7500 <= b(i) < 7600), "just above 75: b"),
+    ]
+    rows, wrong = [], {"scale /9999": 0, "bare identifier": 0}
+    for identifier, why in ids:
+        value = cfg.evaluate(flag, identifier)
+        hv = pct(key, f"{cfg.api_key}_{identifier}")
+        assert cfg.mv_value_for(flag, hv) == value, (identifier, value, hv)
+        wrong["scale /9999"] += cfg.mv_value_for(flag, pct_9999(key, f"{cfg.api_key}_{identifier}")) != value
+        wrong["bare identifier"] += cfg.mv_value_for(flag, pct(key, identifier)) != value
+        rows.append([identifier, value, f"{hv:.8f}", why])
+    assert wrong["scale /9999"] >= 1, "no row separates / 9999 from the reference"
+    REPORTS.append(Report(flag, len(rows), wrong))
+    return table(["identity", "value", "hash", "why"], rows, indent)
+
+
+def gen_hash_100(indent: str) -> list[str]:
+    """Identities whose first bucket is 9998, which scales to exactly 100. The engine re-hashes them
+    with the ids repeated twice; an SDK that keeps 100 puts them past every variant (the control
+    value) and outside every split. `first hash` is 100.0000 on every row; `hash` is the re-hash."""
+    cfg = Config.load("bucketing-precision")
+    rows, wrong = [], {"no re-hash": 0, "scale /9999": 0}
+
+    def add(flag: str, key: str, identifier: str, member: Callable[[float], str], why: str) -> None:
+        value = cfg.evaluate(flag, identifier)
+        ids = (key, f"{cfg.api_key}_{identifier}")
+        assert rehashed(*ids) and member(pct(*ids)) == value, (flag, identifier, value)
+        wrong["no re-hash"] += member(pct_no_rehash(*ids)) != value
+        wrong["scale /9999"] += member(pct_9999(*ids)) != value
+        rows.append([flag, identifier, value, fmt(pct(*ids)), why])
+
+    mv_key = cfg.feature_key("mv-75-25")
+    mv = lambda h: cfg.mv_value_for("mv-75-25", h)
+    for want, lo, hi in (("a", 0, 75), ("b", 75, 100)):
+        identifier = search("hash-100", lambda i: rehashed(mv_key, f"{cfg.api_key}_{i}")
+                            and lo <= pct(mv_key, f"{cfg.api_key}_{i}") < hi)
+        add("mv-75-25", mv_key, identifier, mv, f"re-hashed into {want}; kept at 100 it is control")
+
+    sid = cfg.segment_id("split-33-33")
+    split = lambda h: "in" if h <= 33.33 else "out"
+    identifier = search("hash-100", lambda i: rehashed(sid, f"{cfg.api_key}_{i}") and pct(sid, f"{cfg.api_key}_{i}") <= 33.33)
+    add("split-33-33", sid, identifier, split, "re-hashed into the split; kept at 100 it is out")
+    assert wrong["no re-hash"] == len(rows), "every re-hash row must fail without the re-hash"
+    REPORTS.append(Report("hash-100", len(rows), wrong))
+    return table(["flag", "identity", "value", "hash", "why"], rows, indent)
+
+
 GENERATORS: dict[str, Callable[[str], list[str]]] = {
     "mv-allocation": gen_mv_allocation,
     "mv-0-100": gen_trivial_weights("mv-0-100"),
@@ -437,6 +520,8 @@ GENERATORS: dict[str, Callable[[str], list[str]]] = {
     "split-50-premium": gen_split_with_trait,
     "mv-99-99": gen_mv_float_boundary,
     "mv-no-id": gen_mv_no_id,
+    "mv-75-25": gen_mv_scaling,
+    "hash-100": gen_hash_100,
     "split-33-33": gen_split("split-33-33", "split-33-33", [
         (lambda h: h < 1, "near 0: in"),
         (lambda h: 50 < h < 51, "mid-range: out"),

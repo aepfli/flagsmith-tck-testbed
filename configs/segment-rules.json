@@ -1,0 +1,417 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "segment-rules",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": [
+      {
+        "id": 701,
+        "name": "any-plan",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ANY",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "gold"
+                  },
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "platinum"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7071,
+            "featurestate_uuid": "8ba2e70c-4e46-58d2-8cb0-6c9e6605f8f1",
+            "feature": {
+              "id": 71,
+              "name": "any-plan",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 702,
+        "name": "none-region",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "NONE",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "eu"
+                  },
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "us"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7072,
+            "featurestate_uuid": "f6e7087d-3c48-581f-aa93-86d4b712e8cc",
+            "feature": {
+              "id": 72,
+              "name": "none-region",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 703,
+        "name": "all-plan-region",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "gold"
+                  },
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "eu"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7073,
+            "featurestate_uuid": "2c6ea8e2-3c8c-53a7-83f7-f680818d2b75",
+            "feature": {
+              "id": 73,
+              "name": "all-plan-region",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 704,
+        "name": "any-with-none-rule",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ANY",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "gold"
+                  },
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "platinum"
+                  }
+                ],
+                "rules": [
+                  {
+                    "type": "NONE",
+                    "conditions": [
+                      {
+                        "operator": "EQUAL",
+                        "property_": "region",
+                        "value": "us"
+                      }
+                    ],
+                    "rules": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7074,
+            "featurestate_uuid": "dcbe7ba7-9355-5327-9aa9-30d6650e0fd2",
+            "feature": {
+              "id": 74,
+              "name": "any-with-none-rule",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 705,
+        "name": "any-of-rules",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ANY",
+                "conditions": [],
+                "rules": [
+                  {
+                    "type": "ALL",
+                    "conditions": [
+                      {
+                        "operator": "EQUAL",
+                        "property_": "plan",
+                        "value": "gold"
+                      },
+                      {
+                        "operator": "EQUAL",
+                        "property_": "region",
+                        "value": "eu"
+                      }
+                    ],
+                    "rules": []
+                  },
+                  {
+                    "type": "ALL",
+                    "conditions": [
+                      {
+                        "operator": "EQUAL",
+                        "property_": "plan",
+                        "value": "platinum"
+                      }
+                    ],
+                    "rules": []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7075,
+            "featurestate_uuid": "ac2f5f07-f873-5c14-9f11-8c58c15c6c84",
+            "feature": {
+              "id": 75,
+              "name": "any-of-rules",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 706,
+        "name": "two-top-rules",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "gold"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          },
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ANY",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "eu"
+                  },
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "us"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 7076,
+            "featurestate_uuid": "03fcc1dd-3233-521c-ba1b-def032b444bb",
+            "feature": {
+              "id": 76,
+              "name": "two-top-rules",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "in",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      }
+    ]
+  },
+  "feature_states": [
+    {
+      "django_id": 71,
+      "featurestate_uuid": "65d922d7-c9ae-57e4-b7cf-4e94a4dbe0f8",
+      "feature": {
+        "id": 71,
+        "name": "any-plan",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 72,
+      "featurestate_uuid": "2bf35d33-2e9a-5aae-ac54-357d608086d2",
+      "feature": {
+        "id": 72,
+        "name": "none-region",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 73,
+      "featurestate_uuid": "68220304-862c-59c2-a178-15f414d83eb3",
+      "feature": {
+        "id": 73,
+        "name": "all-plan-region",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 74,
+      "featurestate_uuid": "7880fa19-5344-582e-b205-6b693e47acef",
+      "feature": {
+        "id": 74,
+        "name": "any-with-none-rule",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 75,
+      "featurestate_uuid": "150001ef-dce5-5769-8c80-e0dc545ac9ee",
+      "feature": {
+        "id": 75,
+        "name": "any-of-rules",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 76,
+      "featurestate_uuid": "ca9a3096-8346-5c1c-8bf9-5f789cbaf584",
+      "feature": {
+        "id": 76,
+        "name": "two-top-rules",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "out",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": [],
+  "updated_at": "2026-12-07T00:00:00.000000+00:00"
+}

@@ -238,25 +238,30 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 | --- | --- |
 | `bucketing-multivariate`, `bucketing-weights`, `bucketing-reweight` | Which multivariate variant an identity lands on: the hashed key, variant order, zero and uneven weights, allocations under 100%, exact boundaries, Unicode and long identifiers, and which identities move when a weight changes. |
 | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100%, including a hash of exactly 50. |
-| `bucketing-precision` | What integer weights and thresholds hide: float32 hashing at a 99.99 boundary, variants without an `id`, a 33.33% split. |
+| `bucketing-precision` | What integer weights and thresholds hide: float32 hashing at a 99.99 boundary, variants without an `id`, a 33.33% split, scaling by 9998 rather than 9999, and the re-hash of a hash of exactly 100. |
 | `override-priority` | Identity override over segment override over environment default; segment priority and ties; enabled state; the document's `identity_overrides`. |
 | `operators` | Every segment condition operator, with a trait passed as String, Integer, Float and Boolean. |
+| `segment-rules` | `ANY`, `NONE` and `ALL` over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh` | A running client sees a changed value, segment override and segment rule. |
 
-266 test cases (scenarios and Examples rows) in all; 263 run in `@remote` and 263 in `@local`.
+304 test cases (scenarios and Examples rows) in all; 301 run in `@remote` and 301 in `@local`.
 
 **Consuming them.** A harness, either an OpenFeature provider harness or one that drives a
 Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
 every scenario once per evaluation mode it supports, selecting by tag (`@local`, `@remote`). STEPS.md
 also lists the tags a harness may or must exclude (`@disabled-value` for OpenFeature,
-`@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP) and each SDK's
+`@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP,
+`@engine-reference-debated` for operator rows whose answer is still being settled in
+[engine-test-data#44](https://github.com/Flagsmith/engine-test-data/issues/44)) and each SDK's
 refresh-interval option. How to pin them is in
 [Using the features from a harness](#using-the-features-from-a-harness).
 
 **Expected values are generated, never hand-written.**
 [`tools/generate-expected.py`](tools/generate-expected.py) evaluates every row against the
 scenario's environment document with the Flagsmith Python SDK and flagsmith-flag-engine, pinned in
-that file, which is what the Edge Proxy runs. It rewrites only the blocks between
+that file. So an expected value is what the Python reference engine computes. The Edge Proxy runs
+the same libraries at its own versions (edge-proxy 2.24.0: flagsmith 6.2.2, flagsmith-flag-engine
+11.1.1), which Renovate bumps apart from the generator's pins. The generator rewrites only the blocks between
 `# BEGIN GENERATED <name>` and `# END GENERATED <name>`; the per-area logic is in
 [`tools/expected/`](tools/expected). After changing a config or a row's inputs:
 
@@ -266,10 +271,12 @@ uv run tools/generate-expected.py --check   # what CI runs: exit 1 and print a d
 uv run tools/check-features.py              # parse every feature, check steps, tags and headers
 ```
 
-CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds the image and runs
-every `@remote` scenario against it over plain HTTP with
+CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds the image, prints
+the flagsmith and flagsmith-flag-engine versions its Edge Proxy runs next to the generator's pins,
+and runs every `@remote` scenario against it over plain HTTP with
 [`tools/verify-remote.py`](tools/verify-remote.py), so a disagreement between the reference engine
-and the Edge Proxy fails there first.
+and the Edge Proxy fails there first. Differing versions alone do not fail the job; a row the Edge
+Proxy answers differently does.
 
 ## Using the features from a harness
 
@@ -427,7 +434,10 @@ as `feat` commits, so merging one cuts a release. Before merging, check that:
 
 - the launchpad's generated `config.json` is still accepted (keys are in `launchpad/proxy.go`),
 - the proxy still polls `{api_url}/environment-document/` with an `X-Environment-Key` header,
-- the CI smoke test passes, since it evaluates every canonical flag through the proxy.
+- the CI smoke test passes, since it evaluates every canonical flag through the proxy,
+- `tools/verify-remote.py` still passes every `@remote` case against the new image. The expected
+  values come from the engine pinned in `tools/generate-expected.py`, which may differ from the
+  engine the new Edge Proxy bundles, so a disagreement here means the two engines differ.
 
 ## Licence
 
