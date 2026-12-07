@@ -1,0 +1,51 @@
+name: canonical-drift
+
+# flags/canonical-flags.json is a verbatim copy of the provider TCK's canonical flag set. The
+# scenarios are written against the spec's copy, so any difference -- even in a $comment -- means
+# this testbed may be serving a set the TCK does not assume. Compare byte for byte, ignoring
+# nothing.
+#
+# The spec ref is pinned to a commit so that this check fails only when this repository changes.
+# To move to a newer canonical set: bump SPEC_REF, copy the file from that commit, and commit both
+# together.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # open-feature/spec, tag specification/assets/provider-tck/v0.1.0
+  SPEC_REF: 10b1a610ed0afe6bf0e38b441d7362f5a76cb47d
+  SPEC_PATH: specification/assets/provider-tck/flags/canonical-flags.json
+
+jobs:
+  canonical-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check out the spec at the pinned ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: open-feature/spec
+          ref: ${{ env.SPEC_REF }}
+          path: .spec
+          sparse-checkout: ${{ env.SPEC_PATH }}
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Compare with the spec's canonical flag set
+        run: |
+          set -euo pipefail
+          if ! cmp -s ".spec/$SPEC_PATH" flags/canonical-flags.json; then
+            echo "::error file=flags/canonical-flags.json::differs from open-feature/spec@$SPEC_REF:$SPEC_PATH"
+            diff -u ".spec/$SPEC_PATH" flags/canonical-flags.json || true
+            exit 1
+          fi
+          echo "flags/canonical-flags.json matches open-feature/spec@$SPEC_REF"
