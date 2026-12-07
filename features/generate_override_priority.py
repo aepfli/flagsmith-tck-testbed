@@ -94,6 +94,8 @@ SETS: typing.Dict[str, typing.Tuple[typing.Callable[[Row], Evaluation], typing.O
         None,
     ),
     "stored-traits": (lambda r: Evaluation("overridden-user", {}, r["key"]), None),
+    # The reference is stateless, so only the scenario's last evaluation matters.
+    "sticky-traits": (lambda r: Evaluation("overridden-user", {}, "companion-flag"), None),
     "state-enabled": (lambda r: Evaluation(r["identity"], {"tier": r["tier"]}, r["key"]), True),
     "state-disabled": (lambda r: Evaluation(r["identity"], {"tier": r["tier"]}, r["key"]), False),
     "state-disabled-value": (

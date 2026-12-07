@@ -177,6 +177,17 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | tiered-flag    | identity-value        |
       | companion-flag | environment-companion |
 
+  @local @remote
+  Scenario: Traits from an earlier evaluation do not stick to an overridden identity
+    # Two evaluations on one client; only the second is asserted. Evaluation is a function of the
+    # traits passed in this call. An SDK that caches the overridden identity's model and merges
+    # each call's traits into it still sees tier=gold the second time.
+    Given a String-flag with key "companion-flag" and a default value "code-default"
+    When the flag is evaluated for identity "overridden-user" with trait "tier" = "gold"
+    And the flag is evaluated for identity "overridden-user"
+    # generated-value: sticky-traits
+    Then the flag value should be "environment-companion"
+
   # --- 5. Overrides that change only `enabled`, or only the value -------------------------------
 
   @local @remote
@@ -267,6 +278,8 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # The `identity_overrides` section is what the SDK mappers handle most differently, so it gets
     # its own scenario. The identifier is matched exactly: no case folding, trimming or prefix
     # match. Every identity evaluates with no traits, so only the identity level can change a value.
+    # "comma,user" is one identifier: a mapper that groups identifiers into a comma-joined IN value
+    # instead applies its override to "comma" and to "user", and to "comma,user" not at all.
     Given a String-flag with key "<key>" and a default value "code-default"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -281,3 +294,6 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | tiered-flag               | overridden-user-2      | environment-default   |
       | tiered-flag               | overridden             | environment-default   |
       | tiered-flag               | someone-else           | environment-default   |
+      | tiered-flag               | comma,user             | comma-identity-value  |
+      | tiered-flag               | comma                  | environment-default   |
+      | tiered-flag               | user                   | environment-default   |

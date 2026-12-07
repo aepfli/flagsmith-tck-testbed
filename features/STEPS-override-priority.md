@@ -23,6 +23,10 @@ implement them. Meant to be merged into `STEPS.md`; a step listed in both means 
 | `Then the flag should be disabled` | Plain SDK: the flag is present and `enabled` is false. OpenFeature: the value is the caller's default, the reason is `DISABLED`, and the error code is empty -- the TCK's `@disabled-flags` contract. A provider that raises instead (FINDINGS.md #16) fails this step. |
 | `Then the disabled flag's configured value should be "<value>"` | Plain SDK only: the flag's `value` (`get_feature_value(key)`), read although the flag is disabled. Only in `@disabled-value` scenarios. |
 
+A scenario may evaluate more than once (`When ...` then `And the flag is evaluated ...`) on the
+same client; `Then` steps assert the **last** evaluation. Earlier evaluations exist to leave state
+behind in the SDK, which the last one must not see.
+
 ## Tags
 
 | Tag | Meaning |

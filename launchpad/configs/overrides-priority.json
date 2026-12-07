@@ -526,6 +526,30 @@
           "multivariate_feature_state_values": []
         }
       ]
+    },
+    {
+      "identifier": "comma,user",
+      "identity_uuid": "90cc07de-b56a-5c72-8554-9909465e4ae5",
+      "django_id": null,
+      "created_date": "2026-12-07T00:00:00.000000+00:00",
+      "environment_api_key": "provider-tck-client-key",
+      "composite_key": "provider-tck-client-key_comma,user",
+      "identity_traits": [],
+      "identity_features": [
+        {
+          "django_id": null,
+          "featurestate_uuid": "c9a9f03a-6636-58bd-8588-761cc0d391ce",
+          "feature": {
+            "id": 1,
+            "name": "tiered-flag",
+            "type": "STANDARD"
+          },
+          "enabled": true,
+          "feature_state_value": "comma-identity-value",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        }
+      ]
     }
   ]
 }
