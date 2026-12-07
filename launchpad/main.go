@@ -48,9 +48,14 @@ type launchpad struct {
 	baseline *environmentDocument // the started configuration's seed; never served directly
 	current  *published
 
+	revision uint64 // last revision published; guarded by mu
+
 	proxy         *edgeProxy
 	canonicalPath string
 	configDir     string
+	// probeTimeout bounds how long a state-changing endpoint waits for the proxy to serve the new
+	// document. Zero means defaultProbeTimeout.
+	probeTimeout time.Duration
 }
 
 func main() {
@@ -167,6 +172,8 @@ func (lp *launchpad) update(next func(cur *environmentDocument) (*environmentDoc
 // publishLocked stamps doc and makes it current. lp.mu must be held for writing, and doc must not
 // be referenced anywhere else.
 func (lp *launchpad) publishLocked(doc *environmentDocument) (*published, error) {
+	lp.revision++
+	doc.Revision = lp.revision
 	doc.UpdatedAt = timestamp()
 	body, err := json.Marshal(doc)
 	if err != nil {
@@ -210,7 +217,7 @@ func (lp *launchpad) start(config string) error {
 
 	lp.mu.Lock()
 	lp.baseline = doc
-	_, err = lp.publishLocked(doc.clone())
+	snap, err := lp.publishLocked(doc.clone())
 	lp.mu.Unlock()
 	if err != nil {
 		return err
@@ -219,13 +226,18 @@ func (lp *launchpad) start(config string) error {
 	if err := lp.proxy.start(); err != nil {
 		return err
 	}
+	return lp.awaitServed(snap)
+}
 
-	// Derive the probe from the document just seeded rather than hardcoding a key.
-	want, ok := doc.value(changingFlag)
-	if !ok {
-		return fmt.Errorf("configuration %q has no %s to probe", config, changingFlag)
+// awaitServed blocks until the Edge Proxy serves snap (or a later document), within the probe
+// timeout. Every state-changing endpoint calls it before returning: the control API promises that
+// the very next evaluation after a 200 resolves against the new state.
+func (lp *launchpad) awaitServed(snap *published) error {
+	timeout := lp.probeTimeout
+	if timeout == 0 {
+		timeout = defaultProbeTimeout
 	}
-	return lp.proxy.probeServing(changingFlag, want, probeTimeout)
+	return lp.proxy.awaitRevision(snap.doc.Revision, timeout)
 }
 
 func (lp *launchpad) handleStart(w http.ResponseWriter, r *http.Request) {
@@ -267,14 +279,13 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	// /restart preserves flag state, so probe for whatever is current -- not for the baseline.
+	// /restart preserves flag state, so wait for the current document -- not for the baseline.
 	snap := lp.snapshot()
 	if snap == nil {
 		writeError(w, http.StatusConflict, fmt.Errorf("not started"))
 		return
 	}
-	want, _ := snap.doc.value(changingFlag)
-	if err := lp.proxy.probeServing(changingFlag, want, probeTimeout); err != nil {
+	if err := lp.awaitServed(snap); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -288,8 +299,7 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 // state leaks across scenarios. Here /start rebuilds the document from the canonical source, so
 // the leak is structurally impossible.
 func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
-	var next string
-	_, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
+	snap, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
 		if cur == nil {
 			return nil, errNotStarted
 		}
@@ -297,7 +307,7 @@ func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return nil, fmt.Errorf("configuration has no %s to change", changingFlag)
 		}
-		next = "bar"
+		next := "bar"
 		if fmt.Sprint(v) == "bar" {
 			next = "foo"
 		}
@@ -310,7 +320,7 @@ func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := lp.proxy.probeServing(changingFlag, next, probeTimeout); err != nil {
+	if err := lp.awaitServed(snap); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -334,9 +344,7 @@ func (lp *launchpad) handleReset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusFor(err), err)
 		return
 	}
-	want, _ := snap.doc.value(changingFlag)
-
-	if err := lp.proxy.probeServing(changingFlag, want, probeTimeout); err != nil {
+	if err := lp.awaitServed(snap); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}

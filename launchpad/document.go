@@ -88,6 +88,13 @@ type environmentDocument struct {
 	FeatureStates     []*featureState     `json:"feature_states"`
 	IdentityOverrides []*identityOverride `json:"identity_overrides"`
 	UpdatedAt         string              `json:"updated_at"`
+
+	// Revision is the launchpad's own stamp, not part of Flagsmith's schema: a counter that
+	// increases with every published document. The Edge Proxy stores the fetched document as
+	// parsed JSON and serves it back verbatim from GET /api/v1/environment-document, so this field
+	// is how the launchpad tells which document the proxy has loaded. SDKs ignore unknown fields,
+	// as they must for the many fields the real API sends that their models do not declare.
+	Revision uint64 `json:"launchpad_revision"`
 }
 
 // translateValue maps a canonical variant value onto what Flagsmith can actually store in

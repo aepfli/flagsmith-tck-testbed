@@ -76,7 +76,7 @@ func newTestbed(t *testing.T) *testbed {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(doc)
 		case "/api/v1/flags/":
-			serveFlag(w, doc, r.URL.Query().Get("feature"))
+			serveFlags(w, doc, r.URL.Query().Get("feature"))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -128,9 +128,9 @@ func newTestbed(t *testing.T) *testbed {
 	return &testbed{lp: lp, control: control, proxy: fp}
 }
 
-// serveFlag answers GET /api/v1/flags/?feature=<key> from a raw environment document, in the
+// serveFlags answers GET /api/v1/flags/[?feature=<key>] from a raw environment document, in the
 // response shape of the real proxy.
-func serveFlag(w http.ResponseWriter, doc []byte, key string) {
+func serveFlags(w http.ResponseWriter, doc []byte, key string) {
 	var env struct {
 		FeatureStates []json.RawMessage `json:"feature_states"`
 	}
@@ -138,6 +138,7 @@ func serveFlag(w http.ResponseWriter, doc []byte, key string) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
+	var all []map[string]any
 	for _, raw := range env.FeatureStates {
 		var fs struct {
 			Feature json.RawMessage `json:"feature"`
@@ -149,15 +150,20 @@ func serveFlag(w http.ResponseWriter, doc []byte, key string) {
 			Name string `json:"name"`
 		}
 		_ = json.Unmarshal(fs.Feature, &f)
+		flag := map[string]any{"feature": fs.Feature, "enabled": fs.Enabled, "feature_state_value": fs.Value}
 		if f.Name == key {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"feature": fs.Feature, "enabled": fs.Enabled, "feature_state_value": fs.Value,
-			})
+			_ = json.NewEncoder(w).Encode(flag)
 			return
 		}
+		all = append(all, flag)
 	}
-	w.WriteHeader(http.StatusNotFound)
+	if key != "" {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(all)
 }
 
 // post calls a control API endpoint and returns the status code and body.
@@ -172,11 +178,17 @@ func (tb *testbed) post(t *testing.T, path string) (int, string) {
 	return resp.StatusCode, string(body)
 }
 
-// served evaluates key through the fake proxy, as a provider would.
+// served evaluates key through the fake proxy, as a provider would, and returns its value.
 func (tb *testbed) served(t *testing.T, key string) any {
 	t.Helper()
-	fr, err := tb.lp.proxy.evaluate(key)
+	body, err := tb.lp.proxy.get("/api/v1/flags/?feature=" + key)
 	if err != nil {
+		t.Fatalf("evaluate %s: %v", key, err)
+	}
+	var fr struct {
+		Value any `json:"feature_state_value"`
+	}
+	if err := json.Unmarshal(body, &fr); err != nil {
 		t.Fatalf("evaluate %s: %v", key, err)
 	}
 	return fr.Value
