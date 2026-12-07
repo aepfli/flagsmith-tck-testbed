@@ -3,8 +3,8 @@
 
 The inputs of every Examples row (identity, traits, flag key) are written in the feature file;
 this module evaluates each row against configs/overrides-priority.json and rewrites only
-the row's `value` column. Each block name is a key of SETS, which says how a row becomes an
-evaluation and which enabled state it must have. A block that holds a single
+the row's `value` column (tools/expected/rows.py). Each block name is a key of SETS, which says
+how a row becomes an evaluation and which enabled state it must have. A block that holds a single
 `Then the flag value should be "..."` step instead of a table gets that step's value rewritten.
 
   * mapping: flagsmith-python-client's own environment-document mappers and LocalEvaluation (the
@@ -14,26 +14,13 @@ evaluation and which enabled state it must have. A block that holds a single
 
 from __future__ import annotations
 
-import re
 import typing
 
-from flag_engine import engine
-from flagsmith.local_evaluation import LocalEvaluation
-
-from .common import cells, load_document, record, table, typed
+from .common import typed
+from .rows import Evaluation, Row, value_tables
 
 FEATURES = ("override-priority.feature",)
 CONFIG = "overrides-priority"
-
-Traits = typing.Dict[str, typing.Any]
-Row = typing.Dict[str, str]
-
-
-class Evaluation(typing.NamedTuple):
-    identity: typing.Optional[str]  # None: environment flags, no identity
-    traits: Traits
-    key: str
-
 
 # set -> (row -> evaluation, required enabled state or None)
 SETS: typing.Dict[str, typing.Tuple[typing.Callable[[Row], Evaluation], typing.Optional[bool]]] = {
@@ -87,67 +74,5 @@ PRIOR: typing.Dict[str, typing.List[Evaluation]] = {
 }
 
 
-class Evaluator:
-    def __init__(self, document: typing.Dict[str, typing.Any]) -> None:
-        self.local = LocalEvaluation.from_environment_document(document)
-
-    def __call__(self, e: Evaluation) -> typing.Tuple[bool, typing.Any]:
-        if e.identity is None:
-            flag = self.local.environment_flags[e.key]
-            return flag.enabled, flag.value
-        context, _ = self.local.get_identity_context(identifier=e.identity, traits=e.traits)
-        result = engine.get_evaluation_result(context)["flags"][e.key]
-        return result["enabled"], result["value"]
-
-
-def as_text(value: typing.Any) -> str:
-    # The `Then the flag value should be` step compares strings; every value here is one.
-    if not isinstance(value, str):
-        raise ValueError(f"non-string flag value {value!r}: the steps compare strings")
-    return value
-
-
 CASES: typing.List[typing.Dict[str, typing.Any]] = []
-_evaluator: typing.Optional[Evaluator] = None
-_THEN = re.compile(r'(\s*Then the flag value should be )"[^"]*"\s*$')
-
-
-def _run(name: str, e: Evaluation) -> typing.Tuple[bool, typing.Any]:
-    global _evaluator
-    if _evaluator is None:
-        _evaluator = Evaluator(load_document(CONFIG))
-    record(CONFIG, e.key, e.identity, e.traits)
-    enabled, value = _evaluator(e)
-    CASES.append({"set": name, **e._asdict(), "enabled": enabled, "value": value})
-    return enabled, value
-
-
-def _block(name: str) -> typing.Callable[[typing.List[str], str], typing.List[str]]:
-    row_to_eval, want_enabled = SETS[name]
-
-    def run(body: typing.List[str], indent: str) -> typing.List[str]:
-        for e in PRIOR.get(name, []):
-            _run(name, e)
-        if len(body) == 1 and (t := _THEN.match(body[0])):
-            _, value = _run(name, row_to_eval({}))
-            return [f'{t.group(1)}"{as_text(value)}"']
-        if not (body and body[0].strip().startswith("Examples:")
-                and all(line.strip().startswith("|") for line in body[1:])):
-            raise ValueError(f"{name}: a block holds one `Then the flag value` step or one Examples table")
-        rows = [cells(line) for line in body[1:]]
-        header, data = rows[0], rows[1:]
-        for cols in data:
-            row = dict(zip(header, cols))
-            enabled, value = _run(name, row_to_eval(row))
-            if want_enabled is not None and enabled is not want_enabled:
-                raise ValueError(f"{name}: {row} evaluates to enabled={enabled}; it belongs in the "
-                                 f"other state scenario")
-            if "value" in header:
-                cols[header.index("value")] = as_text(value)
-        row_indent = re.match(r"\s*", body[1]).group(0)
-        return [body[0], *table(header, data, row_indent)]
-
-    return run
-
-
-TABLES = {name: _block(name) for name in SETS}
+TABLES = value_tables(CONFIG, SETS, PRIOR, CASES)

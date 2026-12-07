@@ -23,6 +23,7 @@ itself, so a new tag needs only its row there. It also fails on a step that name
 | `bucketing-percentage-split.feature` | `@flagsmith-bucketing` | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100, including a hash of exactly 50 (`<=`, not `<`). |
 | `override-priority.feature` | `@flagsmith-override-priority` | `overrides-priority` | Identity override over segment override over environment default; segment priority; ties; enabled state. |
 | `operators.feature` | `@flagsmith-operators` | `operators` | Every segment condition operator, fed a trait as String, Integer, Float and Boolean. |
+| `segment-rules.feature` | `@flagsmith-segment-rules` | `segment-rules` | ANY, NONE and ALL over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh.feature` | `@flagsmith-refresh` | `refresh-before`, `refresh-after` | A running client sees a changed value, segment override and segment rule. |
 
 ## How a harness runs a scenario
@@ -61,7 +62,7 @@ Connection details (Edge Proxy URL, control API, the fixed server-side key
 | --- | --- | --- |
 | `@local` | Scenario | Run with the SDK evaluating locally: it fetches the environment document (`GET /api/v1/environment-document/`, server-side key) and runs its own engine. OpenFeature: the provider in local-evaluation mode. |
 | `@remote` | Scenario | Run with the SDK evaluating remotely against the Edge Proxy (`GET /api/v1/flags/`, `POST /api/v1/identities/`). |
-| `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
+| `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-segment-rules`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
 | `@priority-tie` | Scenario | Two matching segment overrides with equal priority; the engine keeps the first in `project.segments` order. Run it. A harness whose SDK documents another tie rule may exclude it, and must say so. |
 | `@identity-overrides` | Scenario | Exercises the document's `identity_overrides` section itself: exact identifier match (no case folding, trimming or prefix match), and an identifier containing a comma. Run it. Local mode needs an SDK that maps `identity_overrides` from the environment document; an SDK version that does not may exclude it, and must say so. |
 | `@disabled-value` | Scenario | Reads the configured value of a disabled flag, which **only a plain SDK harness can read**. **Every OpenFeature harness excludes it** (e.g. `@local and not @disabled-value`): a provider must return the caller's default for a disabled flag, so no OpenFeature API exposes the value. Plain SDK harnesses run it. Every scenario with the step `Then the disabled flag's configured value should be` carries this tag, and no other step needs it. |

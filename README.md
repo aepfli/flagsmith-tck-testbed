@@ -241,6 +241,7 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 | `bucketing-precision` | What integer weights and thresholds hide: float32 hashing at a 99.99 boundary, variants without an `id`, a 33.33% split, scaling by 9998 rather than 9999, and the re-hash of a hash of exactly 100. |
 | `override-priority` | Identity override over segment override over environment default; segment priority and ties; enabled state; the document's `identity_overrides`. |
 | `operators` | Every segment condition operator, with a trait passed as String, Integer, Float and Boolean. |
+| `segment-rules` | `ANY`, `NONE` and `ALL` over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh` | A running client sees a changed value, segment override and segment rule. |
 
 266 test cases (scenarios and Examples rows) in all; 263 run in `@remote` and 263 in `@local`.
