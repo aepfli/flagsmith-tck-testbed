@@ -12,6 +12,6 @@ A block is owned when its file matches one of a module's FEATURES and its name i
 TABLES. The driver never touches any other block.
 """
 
-from . import bucketing, operators, override_priority, segment_rules
+from . import bucketing, hide_disabled_flags, operators, override_priority, segment_rules
 
-MODULES = (bucketing, override_priority, operators, segment_rules)
+MODULES = (bucketing, override_priority, operators, segment_rules, hide_disabled_flags)

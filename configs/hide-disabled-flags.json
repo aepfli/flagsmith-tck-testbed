@@ -1,0 +1,55 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "hide-disabled-flags",
+  "allow_client_traits": true,
+  "hide_sensitive_data": false,
+  "hide_disabled_flags": null,
+  "use_identity_composite_key_for_hashing": true,
+  "use_identity_overrides_in_local_eval": true,
+  "updated_at": "2026-12-07T00:00:00.000000+00:00",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": true,
+    "enable_realtime_updates": false,
+    "server_key_only_feature_ids": [],
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": []
+  },
+  "feature_states": [
+    {
+      "django_id": 301,
+      "featurestate_uuid": "663091d9-023c-518b-9300-74e78a199b33",
+      "feature": {
+        "id": 301,
+        "name": "disabled-flag",
+        "type": "STANDARD"
+      },
+      "enabled": false,
+      "feature_state_value": "configured-off",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 302,
+      "featurestate_uuid": "7a3e6bab-9db8-5d26-b240-860da1752d06",
+      "feature": {
+        "id": 302,
+        "name": "enabled-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "on",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": []
+}

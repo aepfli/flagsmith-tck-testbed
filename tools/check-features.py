@@ -18,7 +18,9 @@ relies on (all documented in features/STEPS.md):
     table lists;
   * every config a step names exists in configs/;
   * every step matches one of STEPS, and every step in STEPS is spelled out in STEPS.md;
-  * a scenario that reads a disabled flag's configured value is tagged @disabled-value.
+  * a scenario that reads a disabled flag's configured value is tagged @disabled-value;
+  * a scenario that asserts a flag is disabled in a config whose project hides disabled flags
+    (`project.hide_disabled_flags`) is tagged @hide-disabled-flags.
 
 Usage (from the repo root):
 
@@ -27,6 +29,7 @@ Usage (from the repo root):
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -76,10 +79,24 @@ CONFIG_NAMES = re.compile(r'(?:a stable provider with|environment is replaced by
 # Readable only by a plain SDK harness; every scenario using it must carry @disabled-value so an
 # OpenFeature harness can exclude it by tag.
 DISABLED_VALUE_STEP = re.compile(STEPS[-1][0])
+# Only the Flagsmith API (and the Edge Proxy, for client-side keys) hides a disabled flag when the
+# project sets hide_disabled_flags; current SDKs ignore it in local evaluation. OpenFeature can
+# report DISABLED only for a flag it can see; a hidden one becomes FLAG_NOT_FOUND. A scenario that
+# asserts DISABLED under that setting must carry @hide-disabled-flags, so a harness on an SDK that
+# still hides the flag sees why it fails, and can only exclude the tag openly.
+DISABLED_STEP = re.compile(r"the flag should be disabled")
 
 MODES = {"@local", "@remote"}
 GROUP = re.compile(r"@flagsmith-[a-z0-9-]+")
 CONFIGS = ROOT / "configs"
+
+
+def hides_disabled_flags(config: str) -> bool:
+    try:
+        document = json.loads((CONFIGS / f"{config}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False  # a missing config is reported on its own
+    return bool(document.get("project", {}).get("hide_disabled_flags"))
 
 
 def documented_tags(steps_md: str) -> set[str]:
@@ -149,6 +166,10 @@ def check(path: Path, errors: list[str], tags: set[str]) -> int:
             err(at, f"{where} must start with the configuration step")
         if any(DISABLED_VALUE_STEP.fullmatch(s) for s in steps) and "@disabled-value" not in names:
             err(at, f"{where} reads a disabled flag's value but is not tagged @disabled-value")
+        if (any(DISABLED_STEP.fullmatch(s) for s in steps) and "@hide-disabled-flags" not in names
+                and any(hides_disabled_flags(c) for s in steps for c in CONFIG_NAMES.findall(s))):
+            err(at, f"{where} asserts a disabled flag under project.hide_disabled_flags but is not tagged "
+                    f"@hide-disabled-flags")
         for s in steps:
             if not any(re.fullmatch(pattern, s) for pattern, _ in STEPS):
                 err(at, f"{where}: step not in the vocabulary: {s!r}")

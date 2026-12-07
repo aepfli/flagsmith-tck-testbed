@@ -243,8 +243,9 @@ Flagsmith SDK has to get the same, in local evaluation and through the Edge Prox
 | `operators` | Every segment condition operator, with a trait passed as String, Integer, Float and Boolean. |
 | `segment-rules` | `ANY`, `NONE` and `ALL` over conditions and over sub-rules, several top-level rules, and missing traits. |
 | `refresh` | A running client sees a changed value, segment override and segment rule. |
+| `hide-disabled-flags` | With `project.hide_disabled_flags` on, a disabled flag is still visible, disabled, in local evaluation and through the Edge Proxy with the server-side key, so an OpenFeature provider reports `DISABLED`, not `FLAG_NOT_FOUND`. |
 
-304 test cases (scenarios and Examples rows) in all; 301 run in `@remote` and 301 in `@local`.
+308 test cases (scenarios and Examples rows) in all; 305 run in `@remote` and 305 in `@local`.
 
 **Consuming them.** A harness, either an OpenFeature provider harness or one that drives a
 Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/STEPS.md) and runs
@@ -252,7 +253,8 @@ every scenario once per evaluation mode it supports, selecting by tag (`@local`,
 also lists the tags a harness may or must exclude (`@disabled-value` for OpenFeature,
 `@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP,
 `@engine-reference-debated` for operator rows whose answer is still being settled in
-[engine-test-data#44](https://github.com/Flagsmith/engine-test-data/issues/44)) and each SDK's
+[engine-test-data#44](https://github.com/Flagsmith/engine-test-data/issues/44)), the tags a harness
+runs although its SDK or provider may fail them (`@hide-disabled-flags`), and each SDK's
 refresh-interval option. How to pin them is in
 [Using the features from a harness](#using-the-features-from-a-harness).
 
