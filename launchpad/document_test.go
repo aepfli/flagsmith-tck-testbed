@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -315,5 +316,54 @@ func assertSameJSON(t *testing.T, got, want string) {
 	}
 	if !reflect.DeepEqual(g, w) {
 		t.Errorf("JSON %s, want %s", got, want)
+	}
+}
+
+// TestDocumentTimestampsAreUTCWithZone walks the published document and checks every timestamp
+// field (updated_at, created_date, and any *_at / *_date added later). The real Flagsmith API
+// always sends a timezone; the Go engine rejects a naive one, so every flag then falls back to its
+// code default with error GENERAL, which reads as a broken provider.
+func TestDocumentTimestampsAreUTCWithZone(t *testing.T) {
+	lp := &launchpad{}
+	doc, err := buildDocument(canonicalFixture, clientSideKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lp.mu.Lock()
+	snap, err := lp.publishLocked(doc)
+	lp.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var tree any
+	if err := json.Unmarshal(snap.body, &tree); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	var walk func(path string, v any)
+	walk = func(path string, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, child := range x {
+				if s, ok := child.(string); ok && (strings.HasSuffix(k, "_at") || strings.HasSuffix(k, "_date")) {
+					seen++
+					ts, err := time.Parse(time.RFC3339Nano, s)
+					if err != nil || !strings.HasSuffix(s, "Z") || ts.Location() != time.UTC {
+						t.Errorf("%s.%s = %q, want RFC 3339 in UTC with an explicit Z", path, k, s)
+					}
+					continue
+				}
+				walk(path+"."+k, child)
+			}
+		case []any:
+			for i, child := range x {
+				walk(fmt.Sprintf("%s[%d]", path, i), child)
+			}
+		}
+	}
+	walk("$", tree)
+	if seen < 2 { // updated_at plus targeting-key-flag's created_date
+		t.Errorf("found %d timestamp fields, want at least 2", seen)
 	}
 }
