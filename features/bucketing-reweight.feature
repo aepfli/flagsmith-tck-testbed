@@ -4,7 +4,8 @@ Feature: Flagsmith: changing a weight moves only the expected identities
   # Raising alpha from 30% to 50% (beta 70% -> 50%) must move exactly the identities whose hash is
   # in [30, 50) from beta to alpha, and nobody else. That only holds if the bucket is a pure
   # function of the identity and the feature state's key, which is what Flagsmith promises users
-  # who tune a rollout.
+  # who tune a rollout. The row hashing to exactly 50.0000 sits on the new boundary: [50, 100) is
+  # beta, so a walk that compares hash <= start + weight wrongly serves alpha.
   #
   # Two configs, not /change: /change?flag=&value= sets the environment-level value only and
   # cannot express a weight. launchpad/configs/bucketing-reweight-before.json and
