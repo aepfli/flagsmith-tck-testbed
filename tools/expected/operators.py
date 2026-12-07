@@ -3,7 +3,7 @@ the engine (features/operators.feature).
 
 The rows -- trait type, trait value, and why the row is there -- are chosen by hand in ROWS; the
 expected flag value never is. Every row is evaluated for one identity against
-launchpad/configs/operators.json through the reference client (common.offline_client), with the
+configs/operators.json through the reference client (common.offline_client), with the
 trait typed as the Edge Proxy's request model types the JSON a client sends (common.typed).
 
 Rows tagged `integral-float` go into a separate `@integral-float` Examples block: they pass a Float

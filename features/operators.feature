@@ -30,7 +30,7 @@ Feature: Flagsmith: segment condition operators, end to end
   # Percentage splits are only here as one thin scenario; their boundaries live in
   # bucketing-percentage-split.feature.
   #
-  # Config: launchpad/configs/operators.json
+  # Config: configs/operators.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

@@ -24,7 +24,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   # `$.environment.*` or `$.flags.*`, so every trait segment here applies only through identity
   # evaluation. Scenarios that evaluate without an identity assert exactly that.
   #
-  # Config: launchpad/configs/overrides-priority.json
+  # Config: configs/overrides-priority.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

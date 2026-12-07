@@ -98,7 +98,7 @@ def check(path: Path, errors: list[str]) -> int:
         err(2, "line 2 must be `Feature: Flagsmith: <title>`")
     first = min((node["location"]["line"] for child in feature["children"] for node in child.values()), default=len(lines))
     header = [c["text"].strip() for c in doc["comments"] if c["location"]["line"] < first]
-    for needle in ("# Config: launchpad/configs/", "# Steps and tags: features/STEPS.md", "# Expected values: "):
+    for needle in ("# Config: configs/", "# Steps and tags: features/STEPS.md", "# Expected values: "):
         if not any(h.startswith(needle) for h in header):
             err(3, f"header comment must have a line starting `{needle}`")
 

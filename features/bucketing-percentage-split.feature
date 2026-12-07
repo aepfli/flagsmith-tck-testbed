@@ -12,7 +12,7 @@ Feature: Flagsmith: percentage-split segments
   # Remote evaluation applies percentage-split and trait segments only to identity requests
   # (the Edge Proxy's /flags/ drops them), so every scenario evaluates for an identity.
   #
-  # Config: launchpad/configs/bucketing-percentage-split.json
+  # Config: configs/bucketing-percentage-split.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

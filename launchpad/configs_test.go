@@ -18,7 +18,7 @@ const exampleConfig = "multivariate-segments"
 
 func readExample(t *testing.T) map[string]any {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("configs", exampleConfig+".json"))
+	b, err := os.ReadFile(filepath.Join("..", "configs", exampleConfig+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func envValue(t *testing.T, doc map[string]any, name string) any {
 }
 
 func TestLoadConfigDefaultIsCanonicalTranslation(t *testing.T) {
-	lp := &launchpad{canonicalPath: canonicalFixture, configDir: "configs"}
+	lp := &launchpad{canonicalPath: canonicalFixture, configDir: "../configs"}
 	for _, name := range []string{"", defaultConfig} {
 		doc, err := lp.loadConfig(name)
 		if err != nil {
@@ -97,7 +97,7 @@ func TestLoadConfigDefaultIsCanonicalTranslation(t *testing.T) {
 // The example must load, and must be published exactly as written apart from the two stamps every
 // published document carries: updated_at and launchpad_revision.
 func TestRawDocumentIsPublishedVerbatim(t *testing.T) {
-	lp := &launchpad{configDir: "configs"}
+	lp := &launchpad{configDir: "../configs"}
 	doc, err := lp.loadConfig(exampleConfig)
 	if err != nil {
 		t.Fatal(err)

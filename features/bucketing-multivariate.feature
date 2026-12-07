@@ -20,7 +20,7 @@ Feature: Flagsmith: multivariate allocation across identities
   # (alice/Alice/ALICE, NFC/NFD café, one or two spaces) are distinct identities and may land
   # differently; that is the point.
   #
-  # Config: launchpad/configs/bucketing-multivariate.json
+  # Config: configs/bucketing-multivariate.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

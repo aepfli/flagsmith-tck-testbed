@@ -11,7 +11,7 @@ Feature: Flagsmith: multivariate weight edge cases
   # variant owns [start, start + weight), so a zero-weight first variant owns nothing. A walk that
   # compares hash <= start + weight hands it that variant.
   #
-  # Config: launchpad/configs/bucketing-weights.json
+  # Config: configs/bucketing-weights.json
   # Steps and tags: features/STEPS.md
   # Expected values: tools/generate-expected.py rewrites every block between
   # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.

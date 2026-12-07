@@ -2,7 +2,7 @@
 (features/override-priority.feature).
 
 The inputs of every Examples row (identity, traits, flag key) are written in the feature file;
-this module evaluates each row against launchpad/configs/overrides-priority.json and rewrites only
+this module evaluates each row against configs/overrides-priority.json and rewrites only
 the row's `value` column. Each block name is a key of SETS, which says how a row becomes an
 evaluation and which enabled state it must have. A block that holds a single
 `Then the flag value should be "..."` step instead of a table gets that step's value rewritten.

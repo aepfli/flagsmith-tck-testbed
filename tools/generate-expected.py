@@ -15,7 +15,7 @@ Nothing expected in a feature is hand-picked. Every generated part sits between
     # END GENERATED <name>
 
 and is rewritten from the exact environment document the scenario starts with
-(launchpad/configs/<config>.json), evaluated by the Flagsmith Python SDK and flagsmith-flag-engine
+(configs/<config>.json), evaluated by the Flagsmith Python SDK and flagsmith-flag-engine
 pinned above -- the mapper and engine the Edge Proxy itself runs, so a generated value is the Edge
 Proxy's answer. These pins are the only place the reference versions are set.
 

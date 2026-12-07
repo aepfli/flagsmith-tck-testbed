@@ -10,7 +10,7 @@ from typing import Any, Optional
 from flagsmith import Flagsmith
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-CONFIGS = ROOT / "launchpad" / "configs"
+CONFIGS = ROOT / "configs"
 FEATURES = ROOT / "features"
 
 

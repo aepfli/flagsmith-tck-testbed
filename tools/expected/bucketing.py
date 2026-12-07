@@ -3,7 +3,7 @@
 Nothing in these tables is hand-picked. For each table this module
 
   1. loads the exact environment document the scenario starts with
-     (launchpad/configs/<config>.json),
+     (configs/<config>.json),
   2. finds identifiers that land where the table needs them (a given variant, just inside or
      just outside a boundary) by scanning `<prefix>-<n>` for n = 0, 1, 2, ... -- deterministic,
   3. evaluates every identifier through the reference client (common.offline_client), and

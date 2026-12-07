@@ -25,7 +25,7 @@ Feature: Flagsmith: a running client sees a changed environment
   #   background. The PHP SDK does not (it refreshes only when the application calls
   #   updateEnvironment()), so a PHP harness excludes the tag.
   #
-  # Config: launchpad/configs/refresh-before.json, refresh-after.json
+  # Config: configs/refresh-before.json, refresh-after.json
   # Steps and tags: features/STEPS.md
   # Expected values: the configs' literal values; nothing here is generated.
 
