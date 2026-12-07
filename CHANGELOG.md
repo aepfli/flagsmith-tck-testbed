@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.3.0...v0.4.0) (2026-12-07)
+
+
+### Features
+
+* **tools:** check the scenario steps against what each block was generated from ([fb5199e](https://github.com/aepfli/flagsmith-tck-testbed/commit/fb5199e2b9548f477aaafece603028eefea27e24))
+
+
+### Bug Fixes
+
+* **configs:** give the gold-tier multivariate override a feature_segment priority ([2efc4db](https://github.com/aepfli/flagsmith-tck-testbed/commit/2efc4db586a41d0f1cc65da66396df4bd1b073c1))
+* **features:** check steps against their generated inputs, and cover hash scaling and segment rules ([aa63608](https://github.com/aepfli/flagsmith-tck-testbed/commit/aa636083b15b05f0c6ed16c8e01982ff4ef3a7b6))
+* **launchpad:** supervise the Edge Proxy and refuse state changes while it is down ([f246f4b](https://github.com/aepfli/flagsmith-tck-testbed/commit/f246f4b89c695835918d7ea5aba98748e85ed5f4))
+* **launchpad:** supervise the Edge Proxy, fail fast while stopped, and skip no-op resets ([373cf0e](https://github.com/aepfli/flagsmith-tck-testbed/commit/373cf0ecf01fe572cc8f9566ea8f1e6364417056))
+
+
+### Documentation
+
+* check the features against a new Edge Proxy before merging its bump ([02dd742](https://github.com/aepfli/flagsmith-tck-testbed/commit/02dd74293f5d11094ae4fff3cf1e00f349b4a762))
+* **features:** stop claiming the generator runs the Edge Proxy's engine ([cbb43e3](https://github.com/aepfli/flagsmith-tck-testbed/commit/cbb43e31f048389d389abd26a412b3d5bca77da3))
+* **features:** update the test case counts ([2c4a4e6](https://github.com/aepfli/flagsmith-tck-testbed/commit/2c4a4e6cbd1a3912c87846a5fa781d908b34104e))
+* name the aepfli image and module consistently ([a9467f3](https://github.com/aepfli/flagsmith-tck-testbed/commit/a9467f3a21555ac40531b0d47cc516f99daf50aa))
+
 ## [0.3.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.2.0...v0.3.0) (2026-12-07)
 
 
