@@ -54,6 +54,15 @@ jobs:
         working-directory: launchpad
         run: go test -race ./...
 
+      # The root module embeds features/, configs/ and the compose file for Go harnesses. Its tests
+      # check that the embedded image tag, version.txt and the compose default agree, and that every
+      # configuration a feature starts is embedded.
+      - name: Vet the embedding module
+        run: go vet ./...
+
+      - name: Test the embedding module
+        run: go test -race ./...
+
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0

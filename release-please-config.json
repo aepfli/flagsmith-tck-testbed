@@ -11,6 +11,10 @@
         {
           "type": "generic",
           "path": "docker-compose.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "testbed.go"
         }
       ]
     }
