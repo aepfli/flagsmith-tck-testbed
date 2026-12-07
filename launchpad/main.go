@@ -31,7 +31,8 @@ import (
 const (
 	// Fixed keys. The control API has no way to communicate connection parameters -- /start
 	// returns a bare 200 with no body -- so the adoption hardcodes these exactly as a flagd
-	// adoption hardcodes a port. See FINDINGS.md #1.
+	// adoption hardcodes a port. That works only because the launchpad controls both the proxy
+	// config and the document; a real Flagsmith stack generates its keys.
 	serverSideKey = "ser.provider-tck-server-key"
 	clientSideKey = "provider-tck-client-key"
 

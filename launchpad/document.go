@@ -207,7 +207,8 @@ func targetingKeyRule(raw json.RawMessage) (identifier, variant string, err erro
 // disabled flag, so seeding boolean-zero-flag as `enabled: false` would not resolve to `false` --
 // it would resolve to whatever default the scenario passed in, and the falsy-value scenario exists
 // precisely to catch that. Ordinary boolean flags are therefore modelled as feature_state_value,
-// not as Flagsmith's enabled state. See FINDINGS.md #3.
+// not as Flagsmith's enabled state. (The Go provider's resolveFlag returns the default with
+// reason DISABLED and no error code whenever !Enabled.)
 //
 // The `disabled-*` flags are the deliberate exception: they exist to assert the disabled behaviour
 // itself, so for them the enabled state IS the thing under test.
