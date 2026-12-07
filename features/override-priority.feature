@@ -17,7 +17,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   # Identity overrides: overridden-user, second-overridden-user.
   #
   # Every expected value and enabled state in the Examples tables is generated, never hand-picked:
-  # features/generate_override_priority.py evaluates the exact document with flagsmith-engine, mapped
+  # tools/generate-override-priority.py evaluates the exact document with flagsmith-engine, mapped
   # by flagsmith-python-client (the mapping the Edge Proxy runs), and rewrites each table below a
   # "generated:" comment. Run it with --check in CI.
   #

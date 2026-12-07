@@ -22,10 +22,14 @@ Nothing expected is hand-picked. Two kinds of marker select what is rewritten:
                               says how a row becomes an evaluation and which state it must have.
   # generated-value: <set>    the next `Then the flag value should be "..."` line.
 
+The markers are deliberately not tools/generate-expected.py's `# BEGIN GENERATED <name>`: that
+script rewrites every features/*.feature and fails on a table name it does not know. Both use the
+same pinned flagsmith and flagsmith-flag-engine, so both produce the Edge Proxy's answer.
+
 Usage:
-  uv run --script features/generate_override_priority.py           # rewrite in place
-  uv run --script features/generate_override_priority.py --check   # exit 1 if anything would change
-  uv run --script features/generate_override_priority.py --cases   # every evaluation, as JSON
+  uv run --script tools/generate-override-priority.py           # rewrite in place
+  uv run --script tools/generate-override-priority.py --check   # exit 1 if anything would change
+  uv run --script tools/generate-override-priority.py --cases   # every evaluation, as JSON
 """
 
 from __future__ import annotations

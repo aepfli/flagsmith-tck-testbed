@@ -40,7 +40,7 @@ behind in the SDK, which the last one must not see.
 ## Expected values
 
 Every Examples table and `Then the flag value` line under a `# generated` comment is written by
-[`generate_override_priority.py`](generate_override_priority.py) from
+[`tools/generate-override-priority.py`](../tools/generate-override-priority.py) from
 `launchpad/configs/overrides-priority.json`, never by hand. After editing the document or a row's
-inputs, run `uv run --script features/generate_override_priority.py`; `--check` fails if the file
+inputs, run `uv run --script tools/generate-override-priority.py`; `--check` fails if the file
 is stale, and `--cases` prints every evaluation as JSON for checking an SDK directly.
