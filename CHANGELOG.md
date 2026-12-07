@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.4.0...v0.5.0) (2026-12-07)
+
+
+### Features
+
+* **features:** pin hide_disabled_flags not hiding a disabled flag ([c9d237e](https://github.com/aepfli/flagsmith-tck-testbed/commit/c9d237edec5287ee38afe22e2a26a9c074da01e7))
+* **features:** pin hide_disabled_flags not hiding a disabled flag ([8a9fec6](https://github.com/aepfli/flagsmith-tck-testbed/commit/8a9fec600c704235961b1343a189720de16e01d0)), closes [#5](https://github.com/aepfli/flagsmith-tck-testbed/issues/5)
+
 ## [0.4.0](https://github.com/aepfli/flagsmith-tck-testbed/compare/v0.3.0...v0.4.0) (2026-12-07)
 
 
