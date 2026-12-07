@@ -56,8 +56,11 @@ without an explicit `/start`.
 
 ## Quickstart
 
+Pin a released version. `:latest` is the newest release; `:main` and `:sha-<commit>` are built
+from the tip of `main`.
+
 ```bash
-docker run -d --name flagsmith-tck -P ghcr.io/flagsmith/flagsmith-tck-testbed:latest
+docker run -d --name flagsmith-tck -P ghcr.io/flagsmith/flagsmith-tck-testbed:<version>
 
 PROXY=$(docker port flagsmith-tck 8000/tcp | head -1)
 CONTROL=$(docker port flagsmith-tck 8080/tcp | head -1)
@@ -70,12 +73,20 @@ curl -H "X-Environment-Key: ser.provider-tck-server-key" \
 curl -X POST "http://$CONTROL/change"
 ```
 
-To build and run from source, use the compose file in this repository:
+Or use the compose file in this repository, which runs the published image at the release the
+checkout belongs to (override with `IMAGE` and `VERSION`, e.g. `VERSION=main`):
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose port flagsmith 8000
 docker compose port flagsmith 8080
+```
+
+To build the image from your checkout instead, layer the build override on top. The result is
+tagged `flagsmith-testbed:dev`, so it cannot be mistaken for a published image:
+
+```bash
+docker compose -f docker-compose.yaml -f docker-compose.build.yaml up --build
 ```
 
 Ports are never pinned: the TCK reads the mapped ports from the container, so parallel runs do not
@@ -188,11 +199,14 @@ override priority, are planned to live in this repository.
 
 ### Releasing
 
-`version.txt` holds the current version. Pushing a `v*` tag publishes the image as `X.Y.Z` and
-`X.Y`. Every push to `main` publishes `latest` and a `sha-` tag. Pull requests build and smoke-test
-the image but never push it.
+Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional
+Commit titles. It keeps a release pull request open that bumps `version.txt`, `CHANGELOG.md` and the
+image tag in `docker-compose.yaml`. Do not edit `version.txt` by hand.
 
-TODO: the build and release automation is being reworked; update this section when it lands.
+Merging the release pull request tags `vX.Y.Z`, creates the GitHub release and publishes the image
+as `X.Y.Z`, `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`, after the same smoke test every
+build runs. Pushes to `main` publish `main` and `sha-<commit>`. Pull requests build and smoke-test
+the image but never push it.
 
 ### Keeping the canonical flag set in sync
 
@@ -208,8 +222,9 @@ in open-feature/spec (Apache-2.0, see [`flags/README.md`](flags/README.md)). Whe
 
 ### Bumping the Edge Proxy
 
-The image is built `FROM flagsmith/edge-proxy` (see the [`Dockerfile`](Dockerfile)). After changing
-the base image, check that:
+The image is built `FROM flagsmith/edge-proxy`, pinned to 2.24.0 by tag and digest in the
+[`Dockerfile`](Dockerfile). Renovate proposes Edge Proxy upgrades, bumping tag and digest together,
+as `feat` commits, so merging one cuts a release. Before merging, check that:
 
 - the launchpad's generated `config.json` is still accepted (keys are in `launchpad/proxy.go`),
 - the proxy still polls `{api_url}/environment-document/` with an `X-Environment-Key` header,
