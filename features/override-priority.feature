@@ -10,22 +10,24 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
   # written separately per language. This file pins them, in local evaluation (the SDK's own
   # engine over GET /api/v1/environment-document/) and in remote evaluation (the Edge Proxy).
   #
-  # Document: launchpad/configs/overrides-priority.json. Segments:
+  # Segments in the document:
   #   gold-tier  (id 101)  trait tier   EQUAL "gold"
   #   region-eu  (id 103)  trait region EQUAL "eu"    -- listed before plan-pro, higher id
   #   plan-pro   (id 102)  trait plan   EQUAL "pro"
   # Identity overrides: overridden-user, second-overridden-user.
   #
-  # Every expected value and enabled state in the Examples tables is generated, never hand-picked:
-  # tools/generate-override-priority.py evaluates the exact document with flagsmith-engine, mapped
-  # by flagsmith-python-client (the mapping the Edge Proxy runs), and rewrites each table below a
-  # "generated:" comment. Run it with --check in CI.
+  # Every expected value, and the enabled state each scenario asserts, is generated from the exact
+  # document by flagsmith-engine as mapped by flagsmith-python-client (the mapping the Edge Proxy
+  # runs). The inputs of each row (identity, traits, flag key) are written by hand.
   #
   # Remote mode: the Edge Proxy's /api/v1/flags/ drops every segment whose conditions are not
   # `$.environment.*` or `$.flags.*`, so every trait segment here applies only through identity
   # evaluation. Scenarios that evaluate without an identity assert exactly that.
   #
-  # Steps: features/STEPS.md and features/STEPS-override-priority.md.
+  # Config: launchpad/configs/overrides-priority.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: tools/generate-expected.py rewrites every block between
+  # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
   Background:
     Given a Flagsmith environment with "overrides-priority" configuration
@@ -40,13 +42,14 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
-    # generated: three-levels
+    # BEGIN GENERATED three-levels
     Examples:
       | identity               | tier   | value                 |
       | plain-user             | silver | environment-default   |
       | gold-user              | gold   | segment-gold          |
       | overridden-user        | gold   | identity-value        |
       | second-overridden-user | gold   | second-identity-value |
+    # END GENERATED three-levels
 
   # --- 2. Two matching segments ----------------------------------------------------------------
 
@@ -58,7 +61,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "one-segment-user" with trait "<trait>" = "<trait value>"
     Then the flag value should be "<value>"
 
-    # generated: one-segment
+    # BEGIN GENERATED one-segment
     Examples:
       | key                    | trait  | trait value | value       |
       | priority-low-wins-flag | region | eu          | from-region |
@@ -67,6 +70,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | priority-reversed-flag | plan   | pro         | from-plan   |
       | priority-tie-flag      | region | eu          | from-region |
       | priority-tie-flag      | plan   | pro         | from-plan   |
+    # END GENERATED one-segment
 
   @local @remote
   Scenario Outline: When two segments match, the override with the lower priority number wins
@@ -77,11 +81,12 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "multi-segment-user" with traits "region" = "eu" and "plan" = "pro"
     Then the flag value should be "<value>"
 
-    # generated: two-segments
+    # BEGIN GENERATED two-segments
     Examples:
       | key                    | value       |
       | priority-low-wins-flag | from-region |
       | priority-reversed-flag | from-plan   |
+    # END GENERATED two-segments
 
   @local @remote @priority-tie
   Scenario: Equal priorities: the segment listed first in the document wins
@@ -94,8 +99,9 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     # it is a malformed document, not a tie (the Python mapper raises on it).
     Given a String-flag with key "priority-tie-flag" and a default value "code-default"
     When the flag is evaluated for identity "multi-segment-user" with traits "region" = "eu" and "plan" = "pro"
-    # generated-value: priority-tie
+    # BEGIN GENERATED priority-tie
     Then the flag value should be "from-region"
+    # END GENERATED priority-tie
 
   # --- 3. A segment that does not match --------------------------------------------------------
 
@@ -109,7 +115,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "unmatched-user" with <type> trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
-    # generated: no-match
+    # BEGIN GENERATED no-match
     Examples:
       | type    | tier   | value               |
       | String  | gold   | segment-gold        |
@@ -117,13 +123,15 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | String  | Gold   | environment-default |
       | Boolean | false  | environment-default |
       | Integer | 1      | environment-default |
+    # END GENERATED no-match
 
   @local @remote
   Scenario: A segment override is not applied when the trait is missing
     Given a String-flag with key "tiered-flag" and a default value "code-default"
     When the flag is evaluated for identity "unmatched-user"
-    # generated-value: no-trait
+    # BEGIN GENERATED no-trait
     Then the flag value should be "environment-default"
+    # END GENERATED no-trait
 
   @local @remote
   Scenario Outline: Without an identity, no trait segment and no identity override applies
@@ -134,7 +142,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated without an identity
     Then the flag value should be "<value>"
 
-    # generated: no-identity
+    # BEGIN GENERATED no-identity
     Examples:
       | key                       | value                   |
       | tiered-flag               | environment-default     |
@@ -143,6 +151,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | value-only-flag           | environment-value       |
       | identity-disabled-flag    | identity-disabled-value |
       | segment-multivariate-flag | environment-control     |
+    # END GENERATED no-identity
 
   # --- 4. An identity override inside a matching segment ----------------------------------------
 
@@ -155,13 +164,14 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "overridden-user" with trait "tier" = "gold"
     Then the flag value should be "<value>"
 
-    # generated: identity-in-segment
+    # BEGIN GENERATED identity-in-segment
     Examples:
       | key                    | value               |
       | tiered-flag            | identity-value      |
       | companion-flag         | segment-companion   |
       | value-only-flag        | segment-value       |
       | priority-low-wins-flag | environment-default |
+    # END GENERATED identity-in-segment
 
   @local @remote
   Scenario Outline: Traits stored with an identity override are not evaluation input
@@ -171,11 +181,12 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "overridden-user"
     Then the flag value should be "<value>"
 
-    # generated: stored-traits
+    # BEGIN GENERATED stored-traits
     Examples:
       | key            | value                 |
       | tiered-flag    | identity-value        |
       | companion-flag | environment-companion |
+    # END GENERATED stored-traits
 
   @local @remote
   Scenario: Traits from an earlier evaluation do not stick to an overridden identity
@@ -185,8 +196,9 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     Given a String-flag with key "companion-flag" and a default value "code-default"
     When the flag is evaluated for identity "overridden-user" with trait "tier" = "gold"
     And the flag is evaluated for identity "overridden-user"
-    # generated-value: sticky-traits
+    # BEGIN GENERATED sticky-traits
     Then the flag value should be "environment-companion"
+    # END GENERATED sticky-traits
 
   # --- 5. Overrides that change only `enabled`, or only the value -------------------------------
 
@@ -201,7 +213,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     Then the flag should be enabled
     And the flag value should be "<value>"
 
-    # generated: state-enabled
+    # BEGIN GENERATED state-enabled
     Examples:
       | key                     | identity   | tier   | value                   |
       | value-only-flag         | gold-user  | gold   | segment-value           |
@@ -209,6 +221,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | enabled-only-flag       | plain-user | silver | configured-value        |
       | enabled-by-segment-flag | gold-user  | gold   | dormant-value           |
       | identity-disabled-flag  | gold-user  | gold   | identity-disabled-value |
+    # END GENERATED state-enabled
 
   @local @remote
   Scenario Outline: An override that changes only the state, observed while disabled
@@ -218,12 +231,13 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag should be disabled
 
-    # generated: state-disabled
+    # BEGIN GENERATED state-disabled
     Examples:
       | key                     | identity        | tier   |
       | enabled-only-flag       | gold-user       | gold   |
       | enabled-by-segment-flag | plain-user      | silver |
       | identity-disabled-flag  | overridden-user | gold   |
+    # END GENERATED state-disabled
 
   @local @remote @disabled-value
   Scenario Outline: A state-only override keeps the configured value
@@ -235,12 +249,13 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     Then the flag should be disabled
     And the disabled flag's configured value should be "<value>"
 
-    # generated: state-disabled-value
+    # BEGIN GENERATED state-disabled-value
     Examples:
       | key                     | identity        | tier   | value                   |
       | enabled-only-flag       | gold-user       | gold   | configured-value        |
       | enabled-by-segment-flag | plain-user      | silver | dormant-value           |
       | identity-disabled-flag  | overridden-user | gold   | identity-disabled-value |
+    # END GENERATED state-disabled-value
 
   # --- 6. A segment override on a multivariate feature ------------------------------------------
 
@@ -256,7 +271,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "<identity>" with trait "tier" = "<tier>"
     Then the flag value should be "<value>"
 
-    # generated: multivariate
+    # BEGIN GENERATED multivariate
     Examples:
       | identity        | tier   | value               |
       | mv-user-1       | gold   | segment-variant-b   |
@@ -270,6 +285,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | mv-user-1       | silver | environment-variant |
       | mv-user-3       | silver | environment-variant |
       | overridden-user | gold   | identity-fixed      |
+    # END GENERATED multivariate
 
   # --- 7. Identity overrides delivered in the environment document -------------------------------
 
@@ -284,7 +300,7 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
 
-    # generated: identity-overrides
+    # BEGIN GENERATED identity-overrides
     Examples:
       | key                       | identity               | value                 |
       | tiered-flag               | overridden-user        | identity-value        |
@@ -297,3 +313,4 @@ Feature: Flagsmith: precedence of identity overrides, segment overrides and envi
       | tiered-flag               | comma,user             | comma-identity-value  |
       | tiered-flag               | comma                  | environment-default   |
       | tiered-flag               | user                   | environment-default   |
+    # END GENERATED identity-overrides

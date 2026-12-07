@@ -18,15 +18,16 @@ Feature: Flagsmith: a running client sees a changed environment
   #
   # The harness gives the local client a short refresh interval ("refreshes its environment every
   # 1 second"), so every scenario finishes in a few seconds. The "within N seconds" step polls; no
-  # scenario sleeps. See STEPS-operators-refresh.md for which SDKs can be configured that way.
+  # scenario sleeps. See STEPS.md for which SDKs can be configured that way.
   #
   # Tags:
   # - @polling: needs a client that refreshes the environment document on its own, in the
   #   background. The PHP SDK does not (it refreshes only when the application calls
   #   updateEnvironment()), so a PHP harness excludes the tag.
   #
-  # Configs: launchpad/configs/refresh-before.json, refresh-after.json. Steps: STEPS.md and
-  # STEPS-operators-refresh.md.
+  # Config: launchpad/configs/refresh-before.json, refresh-after.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: the configs' literal values; nothing here is generated.
 
   @local @polling
   Scenario: a changed environment value reaches a polling client within its refresh interval

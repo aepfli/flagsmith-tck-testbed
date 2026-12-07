@@ -30,8 +30,10 @@ Feature: Flagsmith: segment condition operators, end to end
   # Percentage splits are only here as one thin scenario; their boundaries live in
   # bucketing-percentage-split.feature.
   #
-  # Config: launchpad/configs/operators.json. Steps: STEPS.md and STEPS-operators-refresh.md.
-  # Expected values come from tools/generate-operators.py; do not edit them by hand.
+  # Config: launchpad/configs/operators.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: tools/generate-expected.py rewrites every block between
+  # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
   @local @remote
   Scenario Outline: EQUAL against text (EQUAL "premium" on trait "plan")
@@ -40,12 +42,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "plan" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS equal-premium
+    # BEGIN GENERATED equal-premium
     Examples:
       | type   | value   | expected | why                |
       | String | premium | in       | plain string match |
       | String | Premium | out      | case differs       |
-    # END GENERATED-OPERATORS equal-premium
+    # END GENERATED equal-premium
 
   @local @remote
   Scenario Outline: EQUAL against a number (EQUAL "5" on trait "level")
@@ -54,7 +56,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS equal-5
+    # BEGIN GENERATED equal-5
     Examples:
       | type    | value | expected | why                                                      |
       | Integer | 5     | in       | same number                                              |
@@ -69,7 +71,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                                |
       | Float | 5.0   | in       | integral float compares equal to 5 |
-    # END GENERATED-OPERATORS equal-5
+    # END GENERATED equal-5
 
   @local @remote
   Scenario Outline: EQUAL against "true" (EQUAL "true" on trait "beta")
@@ -78,7 +80,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS equal-true
+    # BEGIN GENERATED equal-true
     Examples:
       | type    | value | expected | why                                        |
       | Boolean | true  | in       | bool true                                  |
@@ -86,7 +88,7 @@ Feature: Flagsmith: segment condition operators, end to end
       | Boolean | false | out      | bool false                                 |
       | String  | True  | out      | text comparison is case-sensitive          |
       | Integer | 1     | out      | 1 is not a boolean here: int('true') fails |
-    # END GENERATED-OPERATORS equal-true
+    # END GENERATED equal-true
 
   @local @remote
   Scenario Outline: NOT_EQUAL against a number (NOT_EQUAL "5" on trait "level")
@@ -95,7 +97,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS not-equal-5
+    # BEGIN GENERATED not-equal-5
     Examples:
       | type    | value | expected | why                                            |
       | Integer | 5     | out      | same number                                    |
@@ -109,7 +111,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                     |
       | Float | 5.0   | out      | integral float equals 5 |
-    # END GENERATED-OPERATORS not-equal-5
+    # END GENERATED not-equal-5
 
   @local @remote
   Scenario Outline: GREATER_THAN compares numbers, not text (GREATER_THAN "10" on trait "age")
@@ -118,7 +120,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS greater-than-10
+    # BEGIN GENERATED greater-than-10
     Examples:
       | type    | value | expected | why                                                  |
       | Integer | 11    | in       | numeric                                              |
@@ -133,7 +135,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                         |
       | Float | 10.0  | out      | integral float, not greater |
-    # END GENERATED-OPERATORS greater-than-10
+    # END GENERATED greater-than-10
 
   @local @remote
   Scenario Outline: GREATER_THAN_INCLUSIVE compares numbers, not text (GREATER_THAN_INCLUSIVE "10" on trait "age")
@@ -142,7 +144,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS greater-than-inclusive-10
+    # BEGIN GENERATED greater-than-inclusive-10
     Examples:
       | type    | value | expected | why                                                    |
       | Integer | 10    | in       | equal                                                  |
@@ -155,7 +157,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                   |
       | Float | 10.0  | in       | integral float, equal |
-    # END GENERATED-OPERATORS greater-than-inclusive-10
+    # END GENERATED greater-than-inclusive-10
 
   @local @remote
   Scenario Outline: LESS_THAN compares numbers, not text (LESS_THAN "9" on trait "age")
@@ -164,7 +166,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS less-than-9
+    # BEGIN GENERATED less-than-9
     Examples:
       | type    | value | expected | why                                                  |
       | Integer | 8     | in       | numeric                                              |
@@ -173,7 +175,7 @@ Feature: Flagsmith: segment condition operators, end to end
       | String  | 8     | in       | numeric string                                       |
       | Float   | 8.5   | in       | float below                                          |
       | String  | 8.5   | in       | decimal string, coerced to float                     |
-    # END GENERATED-OPERATORS less-than-9
+    # END GENERATED less-than-9
 
   @local @remote
   Scenario Outline: LESS_THAN_INCLUSIVE compares numbers, not text (LESS_THAN_INCLUSIVE "10" on trait "age")
@@ -182,7 +184,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "age" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS less-than-inclusive-10
+    # BEGIN GENERATED less-than-inclusive-10
     Examples:
       | type    | value | expected | why                   |
       | Integer | 10    | in       | equal                 |
@@ -194,7 +196,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                   |
       | Float | 10.0  | in       | integral float, equal |
-    # END GENERATED-OPERATORS less-than-inclusive-10
+    # END GENERATED less-than-inclusive-10
 
   @local @remote
   Scenario Outline: CONTAINS needs a string trait (CONTAINS "12" on trait "code")
@@ -203,14 +205,14 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS contains-12
+    # BEGIN GENERATED contains-12
     Examples:
       | type    | value | expected | why                                                              |
       | String  | a12b  | in       | substring                                                        |
       | String  | ab    | out      | no substring                                                     |
       | String  | 3123  | out      | numeric string is coerced to an int, and an int contains nothing |
       | Integer | 3123  | out      | an int contains nothing                                          |
-    # END GENERATED-OPERATORS contains-12
+    # END GENERATED contains-12
 
   @local @remote
   Scenario Outline: NOT_CONTAINS needs a string trait (NOT_CONTAINS "12" on trait "code")
@@ -219,14 +221,14 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS not-contains-12
+    # BEGIN GENERATED not-contains-12
     Examples:
       | type    | value | expected | why                                                              |
       | String  | abc   | in       | no substring                                                     |
       | String  | a12b  | out      | substring                                                        |
       | String  | 345   | out      | numeric string is coerced to an int; NOT_CONTAINS needs a string |
       | Integer | 345   | out      | NOT_CONTAINS needs a string                                      |
-    # END GENERATED-OPERATORS not-contains-12
+    # END GENERATED not-contains-12
 
   @local @remote
   Scenario Outline: REGEX matches a trait as text (REGEX "^[0-9]+$" on trait "code")
@@ -235,7 +237,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS regex-digits
+    # BEGIN GENERATED regex-digits
     Examples:
       | type    | value | expected | why                           |
       | String  | 123   | in       | matches                       |
@@ -247,7 +249,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                                         |
       | Float | 5.0   | out      | integral float is matched as "5.0", not "5" |
-    # END GENERATED-OPERATORS regex-digits
+    # END GENERATED regex-digits
 
   @local @remote
   Scenario Outline: REGEX matches from the start of the trait (REGEX "[0-9]" on trait "code")
@@ -256,12 +258,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "code" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS regex-digit
+    # BEGIN GENERATED regex-digit
     Examples:
       | type   | value | expected | why                                                                 |
       | String | 1a    | in       | digit at the start                                                  |
       | String | a1    | out      | digit not at the start: the reference engine matches from the start |
-    # END GENERATED-OPERATORS regex-digit
+    # END GENERATED regex-digit
 
   @local @remote
   Scenario Outline: REGEX on a boolean trait (REGEX "^true$" on trait "beta")
@@ -270,12 +272,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS regex-true
+    # BEGIN GENERATED regex-true
     Examples:
       | type    | value | expected | why                                                     |
       | String  | true  | in       | the text true                                           |
       | Boolean | true  | out      | a bool is matched as the reference engine's text for it |
-    # END GENERATED-OPERATORS regex-true
+    # END GENERATED regex-true
 
   @local @remote
   Scenario Outline: IN compares a trait as text (IN "5,6,7" on trait "level")
@@ -284,7 +286,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS in-5-6-7
+    # BEGIN GENERATED in-5-6-7
     Examples:
       | type    | value | expected | why                                              |
       | Integer | 5     | in       | int is compared as its text                      |
@@ -296,7 +298,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why                        |
       | Float | 5.0   | out      | a float is never IN a list |
-    # END GENERATED-OPERATORS in-5-6-7
+    # END GENERATED in-5-6-7
 
   @local @remote
   Scenario Outline: IN never matches a float (IN "5.5,abc" on trait "level")
@@ -305,13 +307,13 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS in-decimal
+    # BEGIN GENERATED in-decimal
     Examples:
       | type   | value | expected | why                                                                  |
       | String | abc   | in       | the text abc                                                         |
       | String | 5.5   | out      | decimal string is coerced to a float, and a float is never IN a list |
       | Float  | 5.5   | out      | a float is never IN a list                                           |
-    # END GENERATED-OPERATORS in-decimal
+    # END GENERATED in-decimal
 
   @local @remote
   Scenario Outline: IN never matches a boolean (IN "true,false" on trait "beta")
@@ -320,13 +322,13 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "beta" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS in-true-false
+    # BEGIN GENERATED in-true-false
     Examples:
       | type    | value | expected | why                       |
       | String  | true  | in       | the text true             |
       | Boolean | true  | out      | a bool is never IN a list |
       | Boolean | false | out      | a bool is never IN a list |
-    # END GENERATED-OPERATORS in-true-false
+    # END GENERATED in-true-false
 
   @local @remote
   Scenario Outline: MODULO needs a number (MODULO "2|0" on trait "level")
@@ -335,7 +337,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS modulo-2-0
+    # BEGIN GENERATED modulo-2-0
     Examples:
       | type    | value | expected | why                                             |
       | Integer | 4     | in       | even                                            |
@@ -350,7 +352,7 @@ Feature: Flagsmith: segment condition operators, end to end
     Examples:
       | type  | value | expected | why            |
       | Float | 4.0   | in       | integral float |
-    # END GENERATED-OPERATORS modulo-2-0
+    # END GENERATED modulo-2-0
 
   @local @remote
   Scenario Outline: IS_SET is about presence, not truthiness (IS_SET on trait "plan")
@@ -359,7 +361,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "<key>" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS is-set-plan
+    # BEGIN GENERATED is-set-plan
     Examples:
       | key   | type    | value | expected | why                                |
       | plan  | String  | free  | in       | set                                |
@@ -367,7 +369,7 @@ Feature: Flagsmith: segment condition operators, end to end
       | plan  | Integer | 0     | in       | zero is set                        |
       | plan  | Boolean | false | in       | false is set                       |
       | other | String  | free  | out      | a different trait is set, not plan |
-    # END GENERATED-OPERATORS is-set-plan
+    # END GENERATED is-set-plan
 
   @local @remote
   Scenario Outline: IS_NOT_SET is about presence, not truthiness (IS_NOT_SET on trait "plan")
@@ -376,7 +378,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "<key>" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS is-not-set-plan
+    # BEGIN GENERATED is-not-set-plan
     Examples:
       | key   | type    | value | expected | why                                |
       | plan  | String  | free  | out      | set                                |
@@ -384,7 +386,7 @@ Feature: Flagsmith: segment condition operators, end to end
       | plan  | Integer | 0     | out      | zero is set                        |
       | plan  | Boolean | false | out      | false is set                       |
       | other | String  | free  | in       | a different trait is set, not plan |
-    # END GENERATED-OPERATORS is-not-set-plan
+    # END GENERATED is-not-set-plan
 
   @local @remote
   Scenario Outline: IS_SET and IS_NOT_SET for an identity with no traits at all
@@ -393,12 +395,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS no-traits
+    # BEGIN GENERATED no-traits
     Examples:
       | flag            | expected |
       | is-set-plan     | out      |
       | is-not-set-plan | in       |
-    # END GENERATED-OPERATORS no-traits
+    # END GENERATED no-traits
 
   # The split hashes "<segment id>,<api_key>_<identity>"; a trait, of any type, must not move it.
   # Each identity is also chosen so that hashing the bare identifier would put it on the other side.
@@ -409,14 +411,14 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "<identity>" with trait "level" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS percentage-split-50
+    # BEGIN GENERATED percentage-split-50
     Examples:
       | identity     | type    | value | expected | hash    |
       | split-user-8 | Integer | 5     | in       | 11.8924 |
       | split-user-8 | String  | 5     | in       | 11.8924 |
       | split-user-1 | Integer | 5     | out      | 59.0118 |
       | split-user-1 | String  | 5     | out      | 59.0118 |
-    # END GENERATED-OPERATORS percentage-split-50
+    # END GENERATED percentage-split-50
 
   @local @remote
   Scenario Outline: EQUAL with a :semver value (EQUAL "1.2.3:semver" on trait "version")
@@ -425,13 +427,13 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-equal
+    # BEGIN GENERATED semver-equal
     Examples:
       | type   | value      | expected | why                             |
       | String | 1.2.3      | in       | same version                    |
       | String | 1.2.4      | out      | different patch                 |
       | String | 1.2.3-beta | out      | pre-release of the same version |
-    # END GENERATED-OPERATORS semver-equal
+    # END GENERATED semver-equal
 
   @local @remote
   Scenario Outline: NOT_EQUAL with a :semver value (NOT_EQUAL "1.2.3:semver" on trait "version")
@@ -440,12 +442,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-not-equal
+    # BEGIN GENERATED semver-not-equal
     Examples:
       | type   | value | expected | why               |
       | String | 1.2.4 | in       | different version |
       | String | 1.2.3 | out      | same version      |
-    # END GENERATED-OPERATORS semver-not-equal
+    # END GENERATED semver-not-equal
 
   @local @remote
   Scenario Outline: GREATER_THAN with a :semver value compares versions (GREATER_THAN "1.2.3:semver" on trait "version")
@@ -454,7 +456,7 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-greater-than
+    # BEGIN GENERATED semver-greater-than
     Examples:
       | type    | value      | expected | why                                              |
       | String  | 1.10.0     | in       | 1.10.0 > 1.2.3 as versions (not as text)         |
@@ -463,7 +465,7 @@ Feature: Flagsmith: segment condition operators, end to end
       | String  | 1.2.3-rc.1 | out      | a pre-release sorts below its release            |
       | String  | 2          | out      | "2" is coerced to an int, which is not a version |
       | Integer | 2          | out      | an int is not a version                          |
-    # END GENERATED-OPERATORS semver-greater-than
+    # END GENERATED semver-greater-than
 
   @local @remote
   Scenario Outline: GREATER_THAN_INCLUSIVE with a :semver value (GREATER_THAN_INCLUSIVE "1.2.3:semver" on trait "version")
@@ -472,12 +474,12 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-greater-than-inclusive
+    # BEGIN GENERATED semver-greater-than-inclusive
     Examples:
       | type   | value | expected | why          |
       | String | 1.2.3 | in       | same version |
       | String | 1.2.2 | out      | below        |
-    # END GENERATED-OPERATORS semver-greater-than-inclusive
+    # END GENERATED semver-greater-than-inclusive
 
   @local @remote
   Scenario Outline: LESS_THAN with a :semver value compares versions (LESS_THAN "2.0.0:semver" on trait "version")
@@ -486,13 +488,13 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-less-than
+    # BEGIN GENERATED semver-less-than
     Examples:
       | type   | value       | expected | why                                                     |
       | String | 1.99.0      | in       | below                                                   |
       | String | 2.0.0-alpha | in       | a pre-release sorts below its release                   |
       | String | 10.0.0      | out      | 10.0.0 > 2.0.0 as versions (as text "10.0.0" < "2.0.0") |
-    # END GENERATED-OPERATORS semver-less-than
+    # END GENERATED semver-less-than
 
   @local @remote
   Scenario Outline: LESS_THAN_INCLUSIVE with a :semver value (LESS_THAN_INCLUSIVE "2.0.0:semver" on trait "version")
@@ -501,10 +503,10 @@ Feature: Flagsmith: segment condition operators, end to end
     When the flag is evaluated for identity "operators-user" with trait "version" of type "<type>" = "<value>"
     Then the flag value should be "<expected>"
 
-    # BEGIN GENERATED-OPERATORS semver-less-than-inclusive
+    # BEGIN GENERATED semver-less-than-inclusive
     Examples:
       | type   | value | expected | why          |
       | String | 2.0.0 | in       | same version |
       | String | 2.0.1 | out      | above        |
-    # END GENERATED-OPERATORS semver-less-than-inclusive
+    # END GENERATED semver-less-than-inclusive
 

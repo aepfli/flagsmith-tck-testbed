@@ -5,13 +5,16 @@ Feature: Flagsmith: multivariate weight edge cases
   # variants, uneven thirds, allocations below 100% whose remainder must fall back to the feature
   # state's own (control) value, and a single variant.
   #
-  # Config: launchpad/configs/bucketing-weights.json. Rows are searched so that each sits just
-  # inside or just outside a boundary (see the hash column), and so that hashing the bare
-  # identifier instead of "<api_key>_<identifier>" would give a different value.
-  # The 0/100 and 100/0 tables include an identity hashing to exactly 0.0000: a variant owns
-  # [start, start + weight), so a zero-weight first variant owns nothing. A walk that compares
-  # hash <= start + weight hands it that variant.
-  # Expected values come from tools/generate-expected.py; do not edit them by hand.
+  # Rows are searched so that each sits just inside or just outside a boundary (see the hash
+  # column), and so that hashing the bare identifier instead of "<api_key>_<identifier>" would give
+  # a different value. The 0/100 and 100/0 tables include an identity hashing to exactly 0.0000: a
+  # variant owns [start, start + weight), so a zero-weight first variant owns nothing. A walk that
+  # compares hash <= start + weight hands it that variant.
+  #
+  # Config: launchpad/configs/bucketing-weights.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: tools/generate-expected.py rewrites every block between
+  # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
   @local @remote
   Scenario Outline: a 0/100 split always serves the second variant

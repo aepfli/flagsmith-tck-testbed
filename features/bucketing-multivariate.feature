@@ -15,11 +15,15 @@ Feature: Flagsmith: multivariate allocation across identities
   #     expectation, so local == expected == remote; a separate agreement scenario would need a
   #     harness holding two clients at once and would say less about which side is wrong.
   #
-  # Config: launchpad/configs/bucketing-multivariate.json. mv-allocation is red 20 / green 30 /
-  # blue 50 (ordered by id: red [0,20), green [20,50), blue [50,100)), control "control".
-  # Expected values and the hash column come from tools/generate-expected.py; do not edit them by
-  # hand. Two rows that look alike (alice/Alice/ALICE, NFC/NFD café, one or two spaces) are
-  # distinct identities and may land differently; that is the point.
+  # mv-allocation is red 20 / green 30 / blue 50 (ordered by id: red [0,20), green [20,50), blue
+  # [50,100)), control "control". The hash column is generated too. Two rows that look alike
+  # (alice/Alice/ALICE, NFC/NFD café, one or two spaces) are distinct identities and may land
+  # differently; that is the point.
+  #
+  # Config: launchpad/configs/bucketing-multivariate.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: tools/generate-expected.py rewrites every block between
+  # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
   @local @remote
   Scenario Outline: an identity lands on the variant its hash selects

@@ -12,7 +12,11 @@ Feature: Flagsmith: changing a weight moves only the expected identities
   # bucketing-reweight-after.json differ in percentage_allocation and nothing else (same
   # django_id, same multivariate value ids). The second Given starts the second config and
   # replaces the client, so no document is cached across the change.
-  # Expected values come from tools/generate-expected.py; do not edit them by hand.
+  #
+  # Config: launchpad/configs/bucketing-reweight-before.json, bucketing-reweight-after.json
+  # Steps and tags: features/STEPS.md
+  # Expected values: tools/generate-expected.py rewrites every block between
+  # "# BEGIN GENERATED <name>" and "# END GENERATED <name>"; never edit one by hand.
 
   @local @remote
   Scenario Outline: only identities hashed into [30, 50) move from beta to alpha

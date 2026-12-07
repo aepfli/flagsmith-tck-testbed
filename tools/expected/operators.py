@@ -1,82 +1,32 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.10"
-# dependencies = [
-#     "flagsmith==6.7.0",
-#     "flagsmith-flag-engine==11.1.3",
-# ]
-# ///
-"""Generate the expected values in features/operators.feature from the reference engine.
+"""Segment condition operators: how a trait given as a String, Integer, Float or Boolean reaches
+the engine (features/operators.feature).
 
-Same approach and pins as tools/generate-expected.py (the bucketing generator), kept separate so
-neither has to know the other's tables. The rows -- trait type, trait value, and why the row is
-there -- are chosen by hand below; the expected flag value never is. For each row this script
-
-  1. loads launchpad/configs/operators.json, the document the scenarios start with,
-  2. turns the row's (type, value) into the Python value the Edge Proxy's request model produces
-     from the JSON a client sends: String -> str, Integer -> int, Float -> float, Boolean -> bool,
-  3. evaluates the flag for the identity through the Flagsmith Python SDK in offline mode (the
-     mapper and flag_engine the Edge Proxy runs), and
-  4. rewrites the table between `# BEGIN GENERATED-OPERATORS <name>` and
-     `# END GENERATED-OPERATORS <name>`.
-
-The marker differs from the bucketing generator's `# BEGIN GENERATED <name>` on purpose: that
-script rewrites every block it finds in features/*.feature and fails on names it does not know.
+The rows -- trait type, trait value, and why the row is there -- are chosen by hand in ROWS; the
+expected flag value never is. Every row is evaluated for one identity against
+launchpad/configs/operators.json through the reference client (common.offline_client), with the
+trait typed as the Edge Proxy's request model types the JSON a client sends (common.typed).
 
 Rows tagged `integral-float` go into a separate `@integral-float` Examples block: they pass a Float
 with an integral value (5.0) and expect it to stay distinct from Integer 5 all the way into the
 engine. A runtime with a single number type (JavaScript), or a JSON encoder that writes 5.0 as 5
 (Go's encoding/json), cannot express that, so a harness may exclude the tag and say so.
-
-Usage (from the repo root):
-
-    uv run tools/generate-operators.py                       # rewrite the tables
-    uv run tools/generate-operators.py --check               # exit 1 if a table is stale
-    uv run tools/generate-operators.py --matrix rows.json    # also dump every row as JSON
 """
 
 from __future__ import annotations
 
-import argparse
-import json
-import sys
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
-from flagsmith import Flagsmith
+from .common import load_document, offline_client, table, typed
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ROOT / "launchpad" / "configs" / "operators.json"
-FEATURE = ROOT / "features" / "operators.feature"
+FEATURES = ("operators.feature",)
+CONFIG = "operators"
+
 IDENTITY = "operators-user"
-MARK = "GENERATED-OPERATORS"
 
 
-class _DocumentHandler:
-    def __init__(self, document: dict) -> None:
-        self._document = document
-
-    def get_environment(self) -> dict:
-        return self._document
-
-
-DOCUMENT = json.loads(CONFIG.read_text(encoding="utf-8"))
-CLIENT = Flagsmith(offline_mode=True, offline_handler=_DocumentHandler(DOCUMENT))
-
-
-def typed(kind: str, text: str) -> Any:
-    """What the Edge Proxy's TraitModel (pydantic, Union[str, int, float, bool]) holds for the JSON
-    a client sends for a trait of this type."""
-    if kind == "String":
-        return text
-    if kind == "Integer":
-        return int(text)
-    if kind == "Float":
-        return float(text)
-    if kind == "Boolean":
-        return {"true": True, "false": False}[text]
-    raise ValueError(kind)
+DOCUMENT = load_document(CONFIG)
+CLIENT = offline_client(DOCUMENT)
 
 
 def evaluate(flag: str, traits: Optional[dict] = None, identity: str = IDENTITY) -> str:
@@ -263,18 +213,7 @@ ROWS: dict[str, list[Row]] = {
 }
 
 
-def cell(value: str) -> str:
-    if "|" in value or "\\" in value or "\n" in value or value != value.strip():
-        raise ValueError(f"{value!r} cannot sit in a Gherkin table cell unescaped")
-    return value
-
-
-def table(header: list[str], rows: list[list[str]], indent: str) -> list[str]:
-    widths = [max(len(c) for c in col) for col in zip(header, *rows)]
-    return [indent + "| " + " | ".join(cell(v).ljust(w) for v, w in zip(r, widths)) + " |" for r in [header, *rows]]
-
-
-MATRIX: list[dict] = []
+CASES: list[dict] = []
 
 
 def operator_block(flag: str, indent: str) -> list[str]:
@@ -284,7 +223,7 @@ def operator_block(flag: str, indent: str) -> list[str]:
     for r in ROWS[flag]:
         key = r.key or cond["property_"]
         expected = evaluate(flag, {key: typed(r.type, r.value)})
-        MATRIX.append({"flag": flag, "operator": cond["operator"], "condition": cond["value"],
+        CASES.append({"flag": flag, "operator": cond["operator"], "condition": cond["value"],
                        "trait": key, "type": r.type, "value": r.value, "expected": expected,
                        "tag": r.tag, "why": r.why})
         groups.setdefault(r.tag, []).append(([key] if with_key else []) + [r.type, r.value, expected, r.why])
@@ -304,7 +243,7 @@ def no_traits_block(indent: str) -> list[str]:
     rows = []
     for flag in ("is-set-plan", "is-not-set-plan"):
         expected = evaluate(flag)
-        MATRIX.append({"flag": flag, "operator": condition(flag)["operator"], "condition": "",
+        CASES.append({"flag": flag, "operator": condition(flag)["operator"], "condition": "",
                        "trait": None, "type": None, "value": None, "expected": expected, "tag": "",
                        "why": "no traits"})
         rows.append([flag, expected])
@@ -330,14 +269,16 @@ def split_block(indent: str) -> list[str]:
     for identity in picks:
         for kind, text in (("Integer", "5"), ("String", "5")):
             expected = evaluate(flag, {"level": typed(kind, text)}, identity=identity)
-            MATRIX.append({"flag": flag, "operator": "PERCENTAGE_SPLIT", "condition": "50",
+            CASES.append({"flag": flag, "operator": "PERCENTAGE_SPLIT", "condition": "50",
                            "trait": "level", "type": kind, "value": text, "expected": expected,
                            "tag": "", "why": f"identity {identity}", "identity": identity})
             rows.append([identity, kind, text, expected, f"{h(identity):.4f}"])
     return [indent + "Examples:", *table(["identity", "type", "value", "expected", "hash"], rows, indent + "  ")]
 
 
-def generator(name: str):
+
+
+def _generator(name: str):
     if name == "no-traits":
         return no_traits_block
     if name == "percentage-split-50":
@@ -345,46 +286,5 @@ def generator(name: str):
     return lambda indent: operator_block(name, indent)
 
 
-def regenerate(text: str) -> str:
-    lines, out, i = text.split("\n"), [], 0
-    while i < len(lines):
-        line = lines[i]
-        out.append(line)
-        stripped = line.strip()
-        if stripped.startswith(f"# BEGIN {MARK} "):
-            name = stripped.removeprefix(f"# BEGIN {MARK} ").split()[0]
-            indent = line[: len(line) - len(line.lstrip())]
-            end = next(j for j in range(i + 1, len(lines)) if lines[j].strip() == f"# END {MARK} {name}")
-            out.extend(generator(name)(indent))
-            out.append(lines[end])
-            i = end + 1
-            continue
-        i += 1
-    return "\n".join(out)
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--check", action="store_true", help="fail if a table is stale; write nothing")
-    parser.add_argument("--matrix", type=Path, help="also write every row, with its expectation, as JSON")
-    args = parser.parse_args()
-    text = FEATURE.read_text(encoding="utf-8")
-    new = regenerate(text)
-    covered = {m["flag"] for m in MATRIX}
-    missing = set(ROWS) - covered
-    if missing:
-        print(f"no table for: {', '.join(sorted(missing))}", file=sys.stderr)
-        return 1
-    if args.matrix:
-        args.matrix.write_text(json.dumps({"config": "operators", "identity": IDENTITY, "rows": MATRIX}, indent=1) + "\n")
-    if new != text:
-        if args.check:
-            print(f"stale: {FEATURE.relative_to(ROOT)}", file=sys.stderr)
-            return 1
-        FEATURE.write_text(new, encoding="utf-8")
-        print(f"rewrote: {FEATURE.relative_to(ROOT)}", file=sys.stderr)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+TABLES = {name: (lambda body, indent, g=_generator(name): g(indent))
+          for name in [*ROWS, "no-traits", "percentage-split-50"]}
