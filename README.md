@@ -236,7 +236,8 @@ Flagsmith SDK directly, implements the steps in [`features/STEPS.md`](features/S
 every scenario once per evaluation mode it supports, selecting by tag (`@local`, `@remote`). STEPS.md
 also lists the tags a harness may or must exclude (`@disabled-value` for OpenFeature,
 `@integral-float` where a runtime cannot tell 5.0 from 5, `@polling` for PHP) and each SDK's
-refresh-interval option.
+refresh-interval option. How to pin them is in
+[Using the features from a harness](#using-the-features-from-a-harness).
 
 **Expected values are generated, never hand-written.**
 [`tools/generate-expected.py`](tools/generate-expected.py) evaluates every row against the
@@ -255,6 +256,65 @@ CI ([`features.yaml`](.github/workflows/features.yaml)) runs both, then builds t
 every `@remote` scenario against it over plain HTTP with
 [`tools/verify-remote.py`](tools/verify-remote.py), so a disagreement between the reference engine
 and the Edge Proxy fails there first.
+
+## Using the features from a harness
+
+Consume a released tag, never a local checkout, and run the image of that same release. The image
+already carries every configuration in `/configs`, so a harness starts one with
+`POST /start?config=<name>` and mounts nothing. Feature files, STEPS.md, configurations and the
+image tag move together, the same way the flagd providers consume
+[flagd-testbed](https://github.com/open-feature/flagd-testbed).
+
+### Go: the module
+
+The repository root is a Go module, `github.com/aepfli/flagsmith-tck-testbed` (package `testbed`),
+that embeds `features/` (with STEPS.md), `configs/` and `docker-compose.yaml`. The path will change
+when the repository moves to the Flagsmith organisation.
+
+```bash
+go get github.com/aepfli/flagsmith-tck-testbed@vX.Y.Z
+```
+
+| API | What it is |
+| --- | --- |
+| `testbed.Features()` | `fs.FS` rooted at `features/`: every `*.feature` and `STEPS.md`; hand it to godog as `Options.FS` |
+| `testbed.Configs()` | `fs.FS` rooted at `configs/`: `<name>.json` per named configuration |
+| `testbed.FS()` | everything, laid out like the repository |
+| `testbed.Image()` | the image of this release, `ghcr.io/aepfli/flagsmith-tck-testbed:X.Y.Z` (`ImageRepository`, `ImageTag`) |
+| `testbed.ComposeYAML()`, `testbed.Materialize(dir)` | the compose file, as bytes or written to disk with the rest |
+| `testbed.Version()` | the release, without the `v` |
+
+```go
+suite := godog.TestSuite{
+	Options: &godog.Options{FS: testbed.Features(), Paths: []string{"."}, Tags: "@remote && ~@disabled-value"},
+}
+// start testbed.Image() with testcontainers or compose
+```
+
+Releases before 0.3.0 have no `go.mod`; until a tag has one, pin a pseudo-version of `main`.
+
+### Java, JavaScript and Python: a git submodule at a tag
+
+Add the repository as a submodule pinned to a release tag, with a `branch` line so Renovate proposes
+new tags as version updates:
+
+```bash
+git submodule add https://github.com/aepfli/flagsmith-tck-testbed.git <path>/flagsmith-testbed
+git -C <path>/flagsmith-testbed checkout vX.Y.Z
+git config -f .gitmodules submodule.<path>/flagsmith-testbed.branch vX.Y.Z
+```
+
+Then read `<path>/flagsmith-testbed/features` as the feature directory, and run
+`ghcr.io/aepfli/flagsmith-tck-testbed:X.Y.Z`, the same version as the tag: either use the
+submodule's `docker-compose.yaml`, whose default is that image, or keep your own compose file with
+its default moved to it whenever the submodule moves. CI must check submodules out
+(`actions/checkout` with `submodules: recursive`, or `git submodule update --init` before the tests).
+
+| Language | Feature directory | Where flagd does the same |
+| --- | --- | --- |
+| Java | `test-harness/features` as a plain `testResource` under the TCK's extensions path | java-sdk-contrib `providers/flagd/test-harness` |
+| JavaScript | `features/` of the submodule, resolved from the suite file | js-sdk-contrib `libs/shared/flagd-core/test-harness` |
+| Python | `features/` of the submodule, resolved from `conftest.py` | python-sdk-contrib `openfeature/test-harness` |
 
 ## Flag translation
 
@@ -307,7 +367,8 @@ Flagsmith-specific scenarios that go beyond the canonical TCK live in this repos
 
 Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional
 Commit titles. It keeps a release pull request open that bumps `version.txt`, `CHANGELOG.md` and the
-image tag in `docker-compose.yaml`. Do not edit `version.txt` by hand.
+image tag in `docker-compose.yaml` and in `testbed.go` (`ImageTag`, which the Go module exposes).
+Do not edit `version.txt` by hand; `go test ./...` at the root fails if the three disagree.
 
 Merging the release pull request tags `vX.Y.Z`, creates the GitHub release and publishes the image
 as `X.Y.Z`, `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`, after the same smoke test every
@@ -325,7 +386,7 @@ go vet ./...
 go test -race ./...
 ```
 
-They read `../flags/canonical-flags.json` and supervise `sleep` as the stand-in proxy process.
+They read `../flags/canonical-flags.json` and `../configs`, and supervise `sleep` as the stand-in proxy process.
 
 ### Keeping the canonical flag set in sync
 
