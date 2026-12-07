@@ -7,7 +7,7 @@
 #   docker compose -f docker-compose.yaml -f docker-compose.build.yaml up --build
 services:
   flagsmith:
-    image: ${IMAGE:-ghcr.io/aepfli/flagsmith-tck-testbed}:${VERSION:-0.3.0} # x-release-please-version
+    image: ${IMAGE:-ghcr.io/aepfli/flagsmith-tck-testbed}:${VERSION:-0.4.0} # x-release-please-version
     # Dynamically mapped, never pinned: the TCK reads the mapped port from the container. Pinning
     # would make parallel runs collide, and POST /stop deliberately never restarts the container
     # precisely so these mappings survive an outage.

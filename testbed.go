@@ -34,7 +34,7 @@ const (
 
 	// ImageTag is the image tag of this release. release-please stamps it on every
 	// release, together with version.txt and the compose file's default.
-	ImageTag = "0.3.0" // x-release-please-version
+	ImageTag = "0.4.0" // x-release-please-version
 
 	// ComposeFileName is the name of the compose file, relative to the directory
 	// passed to Materialize.
