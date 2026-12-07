@@ -26,6 +26,13 @@ type edgeProxy struct {
 	mu  sync.Mutex
 	cmd *exec.Cmd
 
+	// baseURL is where the proxy serves its API, configPath where its config.json is rendered,
+	// and newCmd builds the process to supervise. All three are fields rather than constants so
+	// tests can substitute a fake proxy.
+	baseURL    string
+	configPath string
+	newCmd     func() *exec.Cmd
+
 	serverKey string
 	clientKey string
 	// upstreamURL is the launchpad's own environment-document endpoint. The Edge Proxy polls it
@@ -44,7 +51,14 @@ func newEdgeProxy(serverKey, clientKey, upstreamURL string, pollSeconds int) *ed
 		clientKey:   clientKey,
 		upstreamURL: upstreamURL,
 		pollSeconds: pollSeconds,
-		client:      &http.Client{Timeout: 5 * time.Second},
+		baseURL:     fmt.Sprintf("http://127.0.0.1:%d", proxyPort),
+		configPath:  proxyConfig,
+		newCmd: func() *exec.Cmd {
+			cmd := exec.Command(proxyCmdName)
+			cmd.Env = append(os.Environ(), "CONFIG_PATH="+proxyConfig)
+			return cmd
+		},
+		client: &http.Client{Timeout: 5 * time.Second},
 	}
 }
 
@@ -79,7 +93,7 @@ func (p *edgeProxy) writeConfig() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(proxyConfig, b, 0o644)
+	return os.WriteFile(p.configPath, b, 0o644)
 }
 
 func (p *edgeProxy) running() bool {
@@ -95,12 +109,11 @@ func (p *edgeProxy) start() error {
 	if p.cmd != nil {
 		return nil
 	}
-	cmd := exec.Command(proxyCmdName)
-	cmd.Env = append(os.Environ(), "CONFIG_PATH="+proxyConfig)
+	cmd := p.newCmd()
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting %s: %w", proxyCmdName, err)
+		return fmt.Errorf("starting %s: %w", cmd.Path, err)
 	}
 	p.cmd = cmd
 	go func() { _ = cmd.Wait() }() // reap; launchpad is PID 1
@@ -145,7 +158,7 @@ type flagResponse struct {
 // evaluate performs a real flag evaluation through the proxy, exactly as a provider would:
 // GET /api/v1/flags/?feature=<key> with an X-Environment-Key header.
 func (p *edgeProxy) evaluate(key string) (*flagResponse, error) {
-	url := fmt.Sprintf("http://127.0.0.1:%d/api/v1/flags/?feature=%s", proxyPort, key)
+	url := fmt.Sprintf("%s/api/v1/flags/?feature=%s", p.baseURL, key)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

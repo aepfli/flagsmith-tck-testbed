@@ -68,19 +68,7 @@ func main() {
 		log.Fatalf("writing edge proxy config: %v", err)
 	}
 
-	mux := http.NewServeMux()
-	// Upstream: what the Edge Proxy polls.
-	mux.HandleFunc("/api/v1/environment-document/", lp.handleEnvironmentDocument)
-	mux.HandleFunc("/api/v1/environment-document", lp.handleEnvironmentDocument)
-	// Control API.
-	mux.HandleFunc("/start", lp.handleStart)
-	mux.HandleFunc("/stop", lp.handleStop)
-	mux.HandleFunc("/restart", lp.handleRestart)
-	mux.HandleFunc("/change", lp.handleChange)
-	mux.HandleFunc("/reset", lp.handleReset)
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
-
-	srv := &http.Server{Addr: fmt.Sprintf(":%d", *controlPort), Handler: logRequests(mux)}
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", *controlPort), Handler: logRequests(lp.routes())}
 
 	go func() {
 		log.Printf("launchpad listening on :%d (upstream %s)", *controlPort, upstream)
@@ -98,6 +86,23 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
 	_ = lp.proxy.stop()
+}
+
+// routes wires the upstream endpoint the Edge Proxy polls and the control API onto one mux.
+func (lp *launchpad) routes() http.Handler {
+	mux := http.NewServeMux()
+	// Upstream: what the Edge Proxy polls.
+	mux.HandleFunc("/api/v1/environment-document/", lp.handleEnvironmentDocument)
+	mux.HandleFunc("/api/v1/environment-document", lp.handleEnvironmentDocument)
+	// Control API.
+	mux.HandleFunc("/start", lp.handleStart)
+	mux.HandleFunc("/stop", lp.handleStop)
+	mux.HandleFunc("/restart", lp.handleRestart)
+	mux.HandleFunc("/change", lp.handleChange)
+	mux.HandleFunc("/reset", lp.handleReset)
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+
+	return mux
 }
 
 func logRequests(next http.Handler) http.Handler {
