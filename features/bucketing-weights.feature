@@ -18,7 +18,7 @@ Feature: Flagsmith: multivariate weight edge cases
 
   @local @remote
   Scenario Outline: a 0/100 split always serves the second variant
-    Given a Flagsmith environment with "bucketing-weights" configuration
+    Given a stable provider with "bucketing-weights" configuration
     And a String-flag with key "mv-0-100" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -34,7 +34,7 @@ Feature: Flagsmith: multivariate weight edge cases
 
   @local @remote
   Scenario Outline: a 100/0 split always serves the first variant
-    Given a Flagsmith environment with "bucketing-weights" configuration
+    Given a stable provider with "bucketing-weights" configuration
     And a String-flag with key "mv-100-0" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -50,7 +50,7 @@ Feature: Flagsmith: multivariate weight edge cases
 
   @local @remote
   Scenario Outline: a 33/33/34 split puts the boundaries at 33 and 66
-    Given a Flagsmith environment with "bucketing-weights" configuration
+    Given a stable provider with "bucketing-weights" configuration
     And a String-flag with key "mv-33-33-34" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -69,7 +69,7 @@ Feature: Flagsmith: multivariate weight edge cases
   @local @remote
   Scenario Outline: weights summing below 100 leave the remainder on the control value
     # 30/30: [0,30) a, [30,60) b, [60,100) the feature state's own value, "control".
-    Given a Flagsmith environment with "bucketing-weights" configuration
+    Given a stable provider with "bucketing-weights" configuration
     And a String-flag with key "mv-under-100" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"
@@ -86,7 +86,7 @@ Feature: Flagsmith: multivariate weight edge cases
 
   @local @remote
   Scenario Outline: a single variant at 60% leaves 40% on the control value
-    Given a Flagsmith environment with "bucketing-weights" configuration
+    Given a stable provider with "bucketing-weights" configuration
     And a String-flag with key "mv-single" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"

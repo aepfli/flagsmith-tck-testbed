@@ -32,7 +32,7 @@ Feature: Flagsmith: a running client sees a changed environment
   @local @polling
   Scenario: a changed environment value reaches a polling client within its refresh interval
     Given the Flagsmith client refreshes its environment every 1 second
-    And a Flagsmith environment with "refresh-before" configuration
+    And a stable provider with "refresh-before" configuration
     And a String-flag with key "refresh-value" and a default value "fallback"
     When the flag is evaluated for identity "refresh-user"
     Then the flag value should be "before"
@@ -41,7 +41,7 @@ Feature: Flagsmith: a running client sees a changed environment
 
   @remote
   Scenario: a changed environment value is served at the next remote evaluation
-    Given a Flagsmith environment with "refresh-before" configuration
+    Given a stable provider with "refresh-before" configuration
     And a String-flag with key "refresh-value" and a default value "fallback"
     When the flag is evaluated for identity "refresh-user"
     Then the flag value should be "before"
@@ -52,7 +52,7 @@ Feature: Flagsmith: a running client sees a changed environment
   @local @polling
   Scenario Outline: a changed segment reaches a polling client within its refresh interval
     Given the Flagsmith client refreshes its environment every 1 second
-    And a Flagsmith environment with "refresh-before" configuration
+    And a stable provider with "refresh-before" configuration
     And a String-flag with key "<flag>" and a default value "fallback"
     When the flag is evaluated for identity "refresh-user" with trait "plan" = "premium"
     Then the flag value should be "<before>"
@@ -66,7 +66,7 @@ Feature: Flagsmith: a running client sees a changed environment
 
   @remote
   Scenario Outline: a changed segment is served at the next remote evaluation
-    Given a Flagsmith environment with "refresh-before" configuration
+    Given a stable provider with "refresh-before" configuration
     And a String-flag with key "<flag>" and a default value "fallback"
     When the flag is evaluated for identity "refresh-user" with trait "plan" = "premium"
     Then the flag value should be "<before>"

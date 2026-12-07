@@ -27,7 +27,7 @@ Feature: Flagsmith: multivariate allocation across identities
 
   @local @remote
   Scenario Outline: an identity lands on the variant its hash selects
-    Given a Flagsmith environment with "bucketing-multivariate" configuration
+    Given a stable provider with "bucketing-multivariate" configuration
     And a String-flag with key "mv-allocation" and a default value "fallback"
     When the flag is evaluated for identity "<identity>"
     Then the flag value should be "<value>"

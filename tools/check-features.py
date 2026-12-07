@@ -15,7 +15,8 @@ relies on (all documented in features/STEPS.md):
   * no `Background`: every scenario starts with its configuration step (after the refresh-interval
     step, if it has one);
   * every scenario is tagged `@local`, `@remote` or both, and uses only the tags in TAGS;
-  * every step matches one of STEPS, and every step in STEPS is spelled out in STEPS.md.
+  * every step matches one of STEPS, and every step in STEPS is spelled out in STEPS.md;
+  * a scenario that reads a disabled flag's configured value is tagged @disabled-value.
 
 Usage (from the repo root):
 
@@ -37,8 +38,8 @@ FEATURES = ROOT / "features"
 Q = r'"[^"]*"'
 # (pattern, the step as STEPS.md writes it)
 STEPS = [
-    (rf"a Flagsmith environment with {Q} configuration",
-     'Given a Flagsmith environment with "<config>" configuration'),
+    (rf"a stable provider with {Q} configuration",
+     'Given a stable provider with "<config>" configuration'),
     (r"the Flagsmith client refreshes its environment every [1-9]\d* seconds?",
      "Given the Flagsmith client refreshes its environment every <n> second(s)"),
     (rf"the environment value of flag {Q} is changed to {Q}",
@@ -55,8 +56,6 @@ STEPS = [
      'When the flag is evaluated for identity "<identifier>" with traits "<key1>" = "<value1>" and "<key2>" = "<value2>"'),
     (rf'the flag is evaluated for identity {Q} with trait {Q} of type "(String|Integer|Float|Boolean)" = {Q}',
      'When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"'),
-    (rf"the flag is evaluated for identity {Q} with (String|Integer|Boolean) trait {Q} = {Q}",
-     'When the flag is evaluated for identity "<identifier>" with <type> trait "<key>" = "<value>"'),
     (r"the flag is evaluated without an identity",
      "When the flag is evaluated without an identity"),
     (rf"the flag value should be {Q}",
@@ -70,6 +69,9 @@ STEPS = [
 ]
 CONFIG_STEP = re.compile(STEPS[0][0])
 REFRESH_STEP = re.compile(STEPS[1][0])
+# Readable only by a plain SDK harness; every scenario using it must carry @disabled-value so an
+# OpenFeature harness can exclude it by tag.
+DISABLED_VALUE_STEP = re.compile(STEPS[-1][0])
 
 MODES = {"@local", "@remote"}
 TAGS = MODES | {"@priority-tie", "@identity-overrides", "@disabled-value", "@integral-float", "@polling",
@@ -135,6 +137,8 @@ def check(path: Path, errors: list[str]) -> int:
         first = 1 if steps and REFRESH_STEP.fullmatch(steps[0]) else 0
         if len(steps) <= first or not CONFIG_STEP.fullmatch(steps[first]):
             err(at, f"{where} must start with the configuration step")
+        if any(DISABLED_VALUE_STEP.fullmatch(s) for s in steps) and "@disabled-value" not in names:
+            err(at, f"{where} reads a disabled flag's value but is not tagged @disabled-value")
         for s in steps:
             if not any(re.fullmatch(pattern, s) for pattern, _ in STEPS):
                 err(at, f"{where}: step not in the vocabulary: {s!r}")

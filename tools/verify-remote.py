@@ -97,7 +97,7 @@ class Run:
         return self.default if self.flag is None else as_text(self.flag["feature_state_value"])
 
     def step(self, text: str) -> None:
-        if m := re.fullmatch(rf"a Flagsmith environment with {Q} configuration", text):
+        if m := re.fullmatch(rf"a stable provider with {Q} configuration", text):
             self.start(m[1], keep_if_clean=True)
         elif re.fullmatch(r"the Flagsmith client refreshes its environment every \d+ seconds?", text):
             pass  # local mode only
@@ -117,8 +117,6 @@ class Run:
             self.evaluate(m[1], [(m[2], m[3]), (m[4], m[5])])
         elif m := re.fullmatch(rf"the flag is evaluated for identity {Q} with trait {Q} of type {Q} = {Q}", text):
             self.evaluate(m[1], [(m[2], typed(m[3], m[4]))])
-        elif m := re.fullmatch(rf"the flag is evaluated for identity {Q} with (\w+) trait {Q} = {Q}", text):
-            self.evaluate(m[1], [(m[3], typed(m[2], m[4]))])
         elif text == "the flag is evaluated without an identity":
             self.evaluate(None, [])
         elif m := re.fullmatch(rf"the flag value should be {Q}", text):
