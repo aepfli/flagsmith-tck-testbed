@@ -16,6 +16,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -39,10 +40,13 @@ const (
 	changingFlag = "changing-flag"
 )
 
+// launchpad holds flag state copy-on-write: a published document is never mutated. Writers build
+// a new document and swap the pointer under mu; readers take the pointer under mu and may then use
+// it without holding the lock.
 type launchpad struct {
 	mu       sync.RWMutex
-	baseline *environmentDocument
-	current  *environmentDocument
+	baseline *environmentDocument // the started configuration's seed; never served directly
+	current  *published
 
 	proxy         *edgeProxy
 	canonicalPath string
@@ -129,21 +133,62 @@ func queryString(r *http.Request) string {
 // The proxy sends If-Modified-Since derived from the cached document's updated_at and tolerates a
 // 304. We always answer 200 with the current document: it is correct, it is one fewer thing to get
 // wrong, and the proxy's own cache.put_environment compares before clearing its endpoint caches.
+// published is an immutable snapshot of the served document, encoded once when it is published.
+type published struct {
+	doc  *environmentDocument
+	body []byte
+}
+
+// snapshot returns the currently published document, or nil before the first /start. The result
+// is immutable and safe to use without holding lp.mu.
+func (lp *launchpad) snapshot() *published {
+	lp.mu.RLock()
+	defer lp.mu.RUnlock()
+	return lp.current
+}
+
+// update publishes the document returned by next, which is handed the current document (nil
+// before the first /start) and MUST NOT modify it: it returns a new document instead. The whole
+// read-modify-write happens under the lock, so concurrent updates cannot lose each other.
+func (lp *launchpad) update(next func(cur *environmentDocument) (*environmentDocument, error)) (*published, error) {
+	lp.mu.Lock()
+	defer lp.mu.Unlock()
+	var cur *environmentDocument
+	if lp.current != nil {
+		cur = lp.current.doc
+	}
+	doc, err := next(cur)
+	if err != nil {
+		return nil, err
+	}
+	return lp.publishLocked(doc)
+}
+
+// publishLocked stamps doc and makes it current. lp.mu must be held for writing, and doc must not
+// be referenced anywhere else.
+func (lp *launchpad) publishLocked(doc *environmentDocument) (*published, error) {
+	doc.UpdatedAt = timestamp()
+	body, err := json.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("encoding environment document: %w", err)
+	}
+	lp.current = &published{doc: doc, body: body}
+	return lp.current, nil
+}
+
 func (lp *launchpad) handleEnvironmentDocument(w http.ResponseWriter, r *http.Request) {
 	if key := r.Header.Get("X-Environment-Key"); key != serverSideKey {
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(map[string]string{"detail": "unknown key"})
 		return
 	}
-	lp.mu.RLock()
-	doc := lp.current
-	lp.mu.RUnlock()
-	if doc == nil {
+	snap := lp.snapshot()
+	if snap == nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(doc)
+	_, _ = w.Write(snap.body)
 }
 
 // start seeds flag state to the named configuration's baseline and ensures the proxy is running,
@@ -164,9 +209,12 @@ func (lp *launchpad) start(config string) error {
 	}
 
 	lp.mu.Lock()
-	lp.baseline = doc.clone()
-	lp.current = doc
+	lp.baseline = doc
+	_, err = lp.publishLocked(doc.clone())
 	lp.mu.Unlock()
+	if err != nil {
+		return err
+	}
 
 	if err := lp.proxy.start(); err != nil {
 		return err
@@ -220,10 +268,12 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// /restart preserves flag state, so probe for whatever is current -- not for the baseline.
-	lp.mu.RLock()
-	doc := lp.current
-	lp.mu.RUnlock()
-	want, _ := doc.value(changingFlag)
+	snap := lp.snapshot()
+	if snap == nil {
+		writeError(w, http.StatusConflict, fmt.Errorf("not started"))
+		return
+	}
+	want, _ := snap.doc.value(changingFlag)
 	if err := lp.proxy.probeServing(changingFlag, want, probeTimeout); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -238,19 +288,27 @@ func (lp *launchpad) handleRestart(w http.ResponseWriter, r *http.Request) {
 // state leaks across scenarios. Here /start rebuilds the document from the canonical source, so
 // the leak is structurally impossible.
 func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
-	lp.mu.Lock()
-	if lp.current == nil {
-		lp.mu.Unlock()
-		writeError(w, http.StatusConflict, fmt.Errorf("not started"))
+	var next string
+	_, err := lp.update(func(cur *environmentDocument) (*environmentDocument, error) {
+		if cur == nil {
+			return nil, errNotStarted
+		}
+		v, ok := cur.value(changingFlag)
+		if !ok {
+			return nil, fmt.Errorf("configuration has no %s to change", changingFlag)
+		}
+		next = "bar"
+		if fmt.Sprint(v) == "bar" {
+			next = "foo"
+		}
+		doc := cur.clone()
+		doc.setValue(changingFlag, next)
+		return doc, nil
+	})
+	if err != nil {
+		writeError(w, statusFor(err), err)
 		return
 	}
-	cur, _ := lp.current.value(changingFlag)
-	next := "bar"
-	if fmt.Sprint(cur) == "bar" {
-		next = "foo"
-	}
-	lp.current.setValue(changingFlag, next)
-	lp.mu.Unlock()
 
 	if err := lp.proxy.probeServing(changingFlag, next, probeTimeout); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -265,22 +323,33 @@ func (lp *launchpad) handleChange(w http.ResponseWriter, r *http.Request) {
 // Flag: this is a polling architecture on two hops, so a /start blip is expensive and hard for a
 // provider to tell apart from a real event.
 func (lp *launchpad) handleReset(w http.ResponseWriter, r *http.Request) {
-	lp.mu.Lock()
-	if lp.baseline == nil {
-		lp.mu.Unlock()
-		writeError(w, http.StatusConflict, fmt.Errorf("not started"))
+	snap, err := lp.update(func(*environmentDocument) (*environmentDocument, error) {
+		// Read under the same lock update holds; /start replaces baseline under it too.
+		if lp.baseline == nil {
+			return nil, errNotStarted
+		}
+		return lp.baseline.clone(), nil
+	})
+	if err != nil {
+		writeError(w, statusFor(err), err)
 		return
 	}
-	lp.current = lp.baseline.clone()
-	lp.current.UpdatedAt = timestamp()
-	want, _ := lp.current.value(changingFlag)
-	lp.mu.Unlock()
+	want, _ := snap.doc.value(changingFlag)
 
 	if err := lp.proxy.probeServing(changingFlag, want, probeTimeout); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+var errNotStarted = errors.New("not started: call /start first")
+
+func statusFor(err error) int {
+	if errors.Is(err, errNotStarted) {
+		return http.StatusConflict
+	}
+	return http.StatusInternalServerError
 }
 
 func writeError(w http.ResponseWriter, code int, err error) {

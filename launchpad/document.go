@@ -319,13 +319,12 @@ func timestamp() string {
 	return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z07:00")
 }
 
-// setValue replaces one flag's feature_state_value and bumps updated_at, which is what the Edge
-// Proxy's If-Modified-Since handling keys off.
+// setValue replaces one flag's feature_state_value. It mutates d, so call it only on a document
+// that has not been published (a fresh clone); publishing stamps updated_at.
 func (d *environmentDocument) setValue(name string, value any) bool {
 	for _, fs := range d.FeatureStates {
 		if fs.Feature.Name == name {
 			fs.Value = value
-			d.UpdatedAt = timestamp()
 			return true
 		}
 	}
@@ -341,9 +340,18 @@ func (d *environmentDocument) value(name string) (any, bool) {
 	return nil, false
 }
 
+// clone returns a deep copy. It decodes with UseNumber so integer values survive exactly: a plain
+// round trip through `any` would turn them into float64 and lose precision above 2^53.
 func (d *environmentDocument) clone() *environmentDocument {
-	b, _ := json.Marshal(d)
+	b, err := json.Marshal(d)
+	if err != nil {
+		panic(fmt.Sprintf("cloning environment document: %v", err)) // only plain JSON values in here
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
 	var c environmentDocument
-	_ = json.Unmarshal(b, &c)
+	if err := dec.Decode(&c); err != nil {
+		panic(fmt.Sprintf("cloning environment document: %v", err))
+	}
 	return &c
 }
