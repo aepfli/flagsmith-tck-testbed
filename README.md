@@ -112,22 +112,45 @@ in the spec repository; this table describes how this testbed implements it.
 
 | Endpoint | Behaviour |
 | --- | --- |
-| `POST /start?config=<name>` | Rebuilds the environment document from the named configuration (default `default`, the canonical set), starts the proxy if needed, and returns only once a real evaluation through the proxy serves the seeded state. Unknown configuration: `400`. |
+| `POST /start?config=<name>` | Loads the named configuration (default `default`, the canonical set; see [Configurations](#configurations)), starts the proxy if needed, and returns only once the proxy serves the new document. Unknown or malformed name: `400`, listing the available configurations. |
 | `POST /stop` | Kills the Edge Proxy. The container and the control API stay up. |
-| `POST /restart?seconds=<n>` | Kills the proxy, waits `n` seconds (default 0), starts it again and waits until it serves. Flag state is preserved. |
-| `POST /change` | Toggles `changing-flag` between `foo` and `bar` and returns once the new value is served. `409` before the first `/start`. |
-| `POST /reset` | Restores the state seeded by the last `/start` without restarting the proxy. `409` before the first `/start`. |
-| `GET /healthz` | `200` while the control API is up. |
+| `POST /restart?seconds=<n>` | Kills the proxy, waits `n` seconds (default 5), starts it again and waits until it serves. Flag state is preserved. A non-integer or negative `n`: `400`. |
+| `POST /change` | Toggles `changing-flag` between `foo` and `bar` and returns once the new value is served. `409` if the current configuration has no `changing-flag`. |
+| `POST /change?flag=<name>&value=<JSON literal>` | Sets one flag's environment-level `feature_state_value` and returns once it is served. Segment and identity overrides of the flag are left alone. Missing or malformed `flag` or `value`: `400`. No environment-level state for the flag: `404`. |
+| `POST /reset` | Restores the configuration last started, without restarting the proxy. |
+| `GET /healthz` | `200` with `{"status":"ok"}` while the control API is up. |
 
-Errors are returned as JSON, `{"error": "..."}`.
+Every control endpoint is `POST`; any other method gets `405`. `/change`, `/reset` and `/restart`
+answer `409` before the first `/start`. Errors use the control API's `Error` schema,
+`{"message": "..."}`.
+
+`value` is a JSON literal, so it carries its type, and strings need their quotes URL-encoded:
+
+```bash
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=%22on%22"  # the string "on"
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=42"        # the integer 42
+curl -X POST "http://$CONTROL/change?flag=split-flag&value=true"      # the boolean true
+```
 
 Two behaviours look like bugs and are not:
 
 - **`/healthz` reports the control API, not the backend.** During an outage scenario the backend is
   down on purpose, and the control API must stay reachable to end it. `POST /start` is the call that
   carries the readiness guarantee.
-- **`/start` genuinely resets.** It rebuilds the document from the canonical source, so a `/change`
-  cannot leak into the next scenario.
+- **`/start` genuinely resets.** It rebuilds the document from the configuration's source, so a
+  `/change` cannot leak into the next scenario.
+
+### How the launchpad knows the proxy has caught up
+
+A `200` from `/start`, `/change`, `/reset` or `/restart` promises that the very next evaluation sees
+the new state. The launchpad never edits a published document: each change builds a new one,
+numbers it, and stamps it with a top-level `launchpad_revision` (a counter that only goes up) and a
+fresh `updated_at`. The endpoint then polls the proxy's `GET /api/v1/environment-document`, which
+returns the document the proxy evaluates against, until it carries that revision or a later one,
+and checks that `GET /api/v1/flags/` answers. It gives up with a `500` after 30 seconds.
+
+`launchpad_revision` is not part of Flagsmith's schema. The SDKs ignore it, as they ignore the other
+fields the real API sends that their models do not declare.
 
 The launchpad also serves `GET /api/v1/environment-document/` on `:8080`. That endpoint is for the
 Edge Proxy, not for providers.
@@ -147,10 +170,49 @@ normally change nothing.
 | --- | --- | --- |
 | `-port` | `8080` | control API port |
 | `-flags` | `/flags/canonical-flags.json` | canonical flag set, used by the `default` configuration |
-| `-configs` | `/configs` | directory of named configurations: `/start?config=foo` loads `/configs/foo.json` |
+| `-configs` | `/configs` | directory of named configurations: `/start?config=foo` serves `/configs/foo.json` (see [Configurations](#configurations)) |
 | `-poll` | `1` | Edge Proxy `api_poll_frequency_seconds` |
 
 The Edge Proxy itself always listens on `:8000`, with endpoint caches disabled.
+
+## Configurations
+
+`/start?config=default` (or no `config`) serves the canonical flag set, translated as described in
+[Flag translation](#flag-translation). Any other name loads `<configs>/<name>.json`, which must be a
+Flagsmith **environment document**, the payload the real API serves from
+`GET /api/v1/environment-document/`. These are for Flagsmith behaviour the canonical set cannot
+express: multivariate weights, percentage splits, segment overrides and their priority, identity
+overrides. [`launchpad/configs/multivariate-segments.json`](launchpad/configs/multivariate-segments.json)
+is a worked example.
+
+The document is served **verbatim**, apart from two top-level fields the launchpad sets on every
+publish: `updated_at` and `launchpad_revision`. Unknown fields pass through untouched and numbers
+keep their literal form.
+
+Names are letters, digits, `_` and `-`, and resolve only inside the configs directory, so a name
+cannot reach any other file. The launchpad checks only what the proxy needs to read the document at
+all: `api_key`, `name`, `project.segments`, and the shape of each feature state. A document that
+fails them makes `/start` answer `500` with the reason.
+
+### Writing an environment document
+
+The launchpad does not check these rules. A document that breaks them can load without complaint
+and still evaluate wrongly, or fail only in an SDK's local evaluation.
+
+- **`api_key` must be `provider-tck-client-key`.** The launchpad does not rewrite it, because it is
+  evaluation input: the engine hashes `<api_key>_<identifier>` for multivariate and percentage-split
+  bucketing.
+- **Condition values are strings**, whatever they compare: `"value": "50"` for a 50% split,
+  `"value": "3"` for a numeric trait.
+- **Dates are RFC 3339 with a timezone**, e.g. `2026-01-01T00:00:00.000000Z`. Python accepts a naive
+  timestamp; the Go engine does not.
+- **No unknown top-level keys**, such as a `$comment`. Keep notes out of the document; the only
+  top-level field outside Flagsmith's schema should be the `launchpad_revision` the launchpad adds.
+- **`PERCENTAGE_SPLIT` conditions carry `"property_": null`.**
+- **Test segments with identity evaluation.** The proxy's `GET /api/v1/flags/` evaluates the
+  environment without an identity, so it ignores trait and percentage-split segments altogether.
+  Use `GET /api/v1/identities/?identifier=<id>` (with traits via `POST /api/v1/identities/`), or
+  local evaluation with an identity.
 
 ## Flag translation
 
@@ -189,7 +251,8 @@ override priority, are planned to live in this repository.
 
 ## Limits
 
-- No segments, so segment evaluation is untested.
+- The canonical set has no segments, and no TCK scenario covers segment evaluation yet. Named
+  configurations can carry segments, but nothing in CI evaluates them.
 - No Postgres and no Django, so it does not show the control API surviving a database-backed
   Flagsmith stack.
 - `/change`, `/restart` and `/reset` work and CI checks them, but no provider declares an event or
@@ -208,6 +271,19 @@ as `X.Y.Z`, `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`, after the s
 build runs. Pushes to `main` publish `main` and `sha-<commit>`. Pull requests build and smoke-test
 the image but never push it.
 
+### Testing the launchpad
+
+The launchpad has unit tests that run it against a fake Edge Proxy. CI runs them, with `go vet`,
+before it builds the image:
+
+```bash
+cd launchpad
+go vet ./...
+go test -race ./...
+```
+
+They read `../flags/canonical-flags.json` and supervise `sleep` as the stand-in proxy process.
+
 ### Keeping the canonical flag set in sync
 
 `flags/canonical-flags.json` is copied from
@@ -217,7 +293,10 @@ in open-feature/spec (Apache-2.0, see [`flags/README.md`](flags/README.md)). Whe
 1. Copy the new file over `flags/canonical-flags.json` unchanged.
 2. If it adds a flag or a new kind of rule, extend `launchpad/document.go`. An unrecognised
    targeting shape fails loudly by design; do not make it skip silently.
-3. Open a pull request. The CI smoke test derives its key list from the file, so a flag the testbed
+3. Bump `SPEC_REF` in [`.github/workflows/canonical-drift.yaml`](.github/workflows/canonical-drift.yaml)
+   to the spec commit the file came from. That workflow compares the file byte for byte with the
+   spec at `SPEC_REF`, so a hand edit fails it.
+4. Open a pull request. The CI smoke test derives its key list from the file, so a flag the testbed
    does not serve fails the build.
 
 ### Bumping the Edge Proxy
