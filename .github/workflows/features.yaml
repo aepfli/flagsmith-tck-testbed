@@ -1,0 +1,58 @@
+name: features
+
+# The Flagsmith features in features/ promise two things a harness cannot check for itself:
+# that every expected value is what the pinned reference engine computes from the scenario's
+# environment document, and that the image actually serves those values. `expected` checks the
+# first, `remote` the second.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expected:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Every file parses and compiles to pickles, uses only the steps and tags STEPS.md documents,
+      # and starts each scenario with its configuration step.
+      - name: Parse the features
+        run: uv run tools/check-features.py
+
+      # A stale table is printed as a diff. Fix it with `uv run tools/generate-expected.py` and
+      # commit the result; never edit a generated block by hand.
+      - name: Check the generated expectations
+        run: uv run tools/generate-expected.py --check
+
+  # Evaluates every @remote row through the built image's Edge Proxy with plain HTTP, so a
+  # disagreement between the Python reference and the Edge Proxy fails here rather than in the
+  # first SDK harness that runs the row.
+  remote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build the image
+        run: docker build -t testbed:features .
+
+      - name: Run every @remote scenario against the image
+        run: |
+          set -euo pipefail
+          docker run -d --name features -p 8000:8000 -p 8080:8080 testbed:features
+          trap 'docker logs features || true; docker rm -f features || true' EXIT
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:8080/healthz >/dev/null; then break; fi
+            sleep 1
+          done
+          uv run tools/verify-remote.py --proxy http://localhost:8000 --control http://localhost:8080

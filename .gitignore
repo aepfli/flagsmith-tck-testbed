@@ -1,2 +1,3 @@
 launchpad/launchpad
 *.exe
+__pycache__/

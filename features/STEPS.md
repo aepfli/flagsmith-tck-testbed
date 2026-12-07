@@ -1,0 +1,165 @@
+# Steps and tags for `features/`
+
+Every step and tag the Flagsmith features in this directory use, and what a harness must do for
+each. The wording is neutral on purpose: two kinds of harness implement the same vocabulary.
+
+- An **OpenFeature harness** drives a Flagsmith OpenFeature provider through the OpenFeature SDK.
+  The steps that overlap with the OpenFeature provider TCK use the TCK's wording and meaning.
+- A **plain SDK harness** drives a Flagsmith SDK directly, in the style of Flagsmith/sdk-spec.
+
+`tools/check-features.py` holds the same list as patterns and fails CI on a step or tag that is not
+listed here. To add a step, add it to both.
+
+## Files
+
+| Feature | Group tag | Configs (`launchpad/configs/`) | What it pins |
+| --- | --- | --- | --- |
+| `bucketing-multivariate.feature` | `@flagsmith-bucketing` | `bucketing-multivariate` | Which variant an identity lands on, across UUIDs, case variants, Unicode and a 1 KB identifier. |
+| `bucketing-weights.feature` | `@flagsmith-bucketing` | `bucketing-weights` | Zero, uneven, under-100% and single-variant weights, at their exact boundaries. |
+| `bucketing-reweight.feature` | `@flagsmith-bucketing` | `bucketing-reweight-before`, `-after` | Changing a weight moves exactly the identities hashed into the moved range. |
+| `bucketing-precision.feature` | `@flagsmith-bucketing` | `bucketing-precision` | What integer weights and thresholds hide: a hash 2e-6 below a 99.99 boundary, variants without an `id`, a 33.33 split. |
+| `bucketing-percentage-split.feature` | `@flagsmith-bucketing` | `bucketing-percentage-split` | `PERCENTAGE_SPLIT` at 0, 50 and 100, including a hash of exactly 50 (`<=`, not `<`). |
+| `override-priority.feature` | `@flagsmith-override-priority` | `overrides-priority` | Identity override over segment override over environment default; segment priority; ties; enabled state. |
+| `operators.feature` | `@flagsmith-operators` | `operators` | Every segment condition operator, fed a trait as String, Integer, Float and Boolean. |
+| `refresh.feature` | `@flagsmith-refresh` | `refresh-before`, `refresh-after` | A running client sees a changed value, segment override and segment rule. |
+
+## How a harness runs a scenario
+
+- **Once per mode.** Every scenario carries `@local`, `@remote` or both. A harness runs it once in
+  each mode it supports, selected by tag expression, against the same expected values: local ==
+  expected == remote.
+- **The configuration step is in every scenario, never in a `Background`.** Each scenario starts
+  with `Given a Flagsmith environment with "<config>" configuration` (in `refresh.feature`, after
+  the one step that configures the client it creates). Three reasons: a refresh scenario has to set
+  the client's interval before the client exists; a reweight scenario starts a second configuration
+  mid-scenario; and a scenario that names its document reads, and fails, on its own.
+- **A fresh client per configuration step.** Nothing cached from an earlier scenario or document
+  survives.
+- **The last evaluation counts.** A scenario may evaluate more than once on the same client
+  (`When ...`, then `And the flag is evaluated ...`). `Then` steps assert the **last** evaluation;
+  earlier ones exist to leave state behind that the last one must not see.
+- **Identifiers and trait values pass through unchanged**: no trimming, case folding or Unicode
+  normalisation, in the harness or in the transport. Several rows exist to catch exactly that.
+- **Remote mode caches nothing.** Every evaluation reaches the Edge Proxy. Java, .NET, Node and
+  PHP have an opt-in client cache; leave it off.
+
+Connection details (Edge Proxy URL, control API, the fixed server-side key
+`ser.provider-tck-server-key`) are in the README's "Connecting a provider" section.
+
+## Tags
+
+| Tag | Where | What a harness must do |
+| --- | --- | --- |
+| `@local` | Scenario | Run with the SDK evaluating locally: it fetches the environment document (`GET /api/v1/environment-document/`, server-side key) and runs its own engine. OpenFeature: the provider in local-evaluation mode. |
+| `@remote` | Scenario | Run with the SDK evaluating remotely against the Edge Proxy (`GET /api/v1/flags/`, `POST /api/v1/identities/`). |
+| `@flagsmith-bucketing`, `@flagsmith-override-priority`, `@flagsmith-operators`, `@flagsmith-refresh` | Feature (line 1) | The feature group. Lets an adopter take or skip a whole group. No behaviour of its own. |
+| `@priority-tie` | Scenario | Two matching segment overrides with equal priority; the engine keeps the first in `project.segments` order. Run it. A harness whose SDK documents another tie rule may exclude it, and must say so. |
+| `@identity-overrides` | Scenario | Exercises the document's `identity_overrides` section itself: exact identifier match (no case folding, trimming or prefix match), and an identifier containing a comma. Run it. Local mode needs an SDK that maps `identity_overrides` from the environment document; an SDK version that does not may exclude it, and must say so. |
+| `@disabled-value` | Scenario | Reads the configured value of a disabled flag. **OpenFeature harnesses exclude it**: a provider must return the caller's default for a disabled flag. Plain SDK harnesses run it. |
+| `@integral-float` | Examples | Rows pass a Float with an integral value (`5.0`) and need it to reach the engine as a float, distinct from Integer `5`. A runtime with one number type (JavaScript) cannot express that, and neither can a client whose JSON encoder writes `5.0` as `5` (Go's `encoding/json`) in `@remote`. A harness that cannot keep the two apart excludes the tag and says so. Sent as `5`, two rows change outcome at the Edge Proxy (`regex-digits`, `in-5-6-7`). |
+| `@float-boundary` | Scenario | Targets float32 hashing: a hash 2e-6 below a 99.99 variant boundary, which float32 rounds onto the boundary. Run it; the tag only names the bug class. |
+| `@variant-without-id` | Scenario | Targets the variant order when a multivariate value has no `id`: the engine orders by the full 128-bit `mv_fs_value_uuid`. Run it; the tag only names the bug class. |
+| `@decimal-threshold` | Scenario | Targets a `PERCENTAGE_SPLIT` threshold of `33.33` parsed as an integer. Run it; the tag only names the bug class. |
+| `@polling` | Scenario | Needs a client that refreshes the environment document by itself, in the background, at a configurable interval. **PHP excludes it** (see [Refresh intervals](#refresh-intervals)). |
+
+A scenario with neither `@local` nor `@remote` is a mistake; `tools/check-features.py` rejects it.
+
+## Steps
+
+`<...>` is a parameter. Every quoted parameter is a string as written; nothing is unescaped.
+
+### Environment and client
+
+| Step | OpenFeature harness | Plain SDK harness |
+| --- | --- | --- |
+| `Given the Flagsmith client refreshes its environment every <n> second(s)` | Comes before the configuration step and applies to the client it creates. `@local`: configure the provider (or the Flagsmith client it wraps) to refresh the environment document every `<n>` seconds. `@remote`: ignore it. | Same, on the Flagsmith client. See [Refresh intervals](#refresh-intervals) for each SDK's option and traps. |
+| `Given a Flagsmith environment with "<config>" configuration` | `POST /start?config=<config>` on the control API, then set a **new** provider in the scenario's mode and wait for `READY`. May appear more than once in a scenario: each occurrence replaces the environment and the provider. | `POST /start?config=<config>`, then build a **new** Flagsmith client in the scenario's mode (local: fetches the document before the first evaluation). |
+| `When the environment value of flag "<flag>" is changed to "<value>"` | `POST /change?flag=<flag>&value=<value as a JSON string>`, i.e. `value=%22after%22`. Returns once the Edge Proxy serves the change. Does **not** touch the provider. | Same. Does not touch the client. |
+| `When the Flagsmith environment is replaced by the "<config>" configuration` | `POST /start?config=<config>`, and **keep** the provider: this is the running client seeing a new document. Used where `/change` cannot express the change (a segment override's value, a segment's rules). | Same; keep the client. |
+
+### The flag
+
+| Step | OpenFeature harness | Plain SDK harness |
+| --- | --- | --- |
+| `Given a String-flag with key "<key>" and a default value "<default>"` | The flag the following evaluation reads as a string, and the default the caller passes. Same wording and meaning as the OpenFeature TCK step. | The flag the following evaluation reads. `<default>` is the value to report when the flag is absent from the result. |
+
+### Evaluation
+
+Each step evaluates the flag from the previous step, as a string, and keeps the result (value,
+enabled state, reason) for the `Then` steps.
+
+**Traits are top-level context attributes.** An OpenFeature harness passes every trait as a
+top-level attribute of the evaluation context, beside the targeting key:
+`{targetingKey: "<identifier>", "<key>": <value>}`. That is how OpenFeature carries user attributes,
+and it is what these steps mean. It never nests them in a `traits` object or any other
+provider-specific shape. A provider that reads traits only from somewhere else (the JS provider
+reads only `context.traits`) fails the trait rows. That is a provider bug the scenarios exist to
+expose, and the harness must not work around it.
+
+| Step | OpenFeature harness | Plain SDK harness |
+| --- | --- | --- |
+| `When the flag is evaluated for identity "<identifier>"` | Context: targeting key `<identifier>`, nothing else. | `get_identity_flags(<identifier>)` with no traits, then the flag. |
+| `When the flag is evaluated for identity "<identifier>" with trait "<key>" = "<value>"` | As above, plus one top-level context attribute `<key>` = `<value>` (a string). | As above, with exactly one trait `<key>` whose value is the string `<value>`. |
+| `When the flag is evaluated for identity "<identifier>" with traits "<key1>" = "<value1>" and "<key2>" = "<value2>"` | As above, with exactly these two top-level string attributes. | As above, with exactly these two string traits. |
+| `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | One top-level context attribute of that type. `<type>` uses the TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). | One trait whose value is the language's native value of that type. |
+| `When the flag is evaluated for identity "<identifier>" with <type> trait "<key>" = "<value>"` | The same step as `with trait "<key>" of type "<type>"`, with `<type>` unquoted (`String`, `Boolean` or `Integer`). | Same. |
+| `When the flag is evaluated without an identity` | Context with no targeting key and no attributes. | `get_environment_flags()`, then the flag. Remote mode: `GET /api/v1/flags/`. |
+
+For the typed steps, the harness must not convert the value further: passing `"5"` as text and `5`
+as a number is the point of the rows. In `@remote` the type must reach the wire
+(`"trait_value": true`, `5`, `5.0`, not `"true"`). The untyped `with trait "<key>" = "<value>"` is
+the typed step with `String`.
+
+### Assertions
+
+| Step | OpenFeature harness | Plain SDK harness |
+| --- | --- | --- |
+| `Then the flag value should be "<value>"` | The evaluated value equals `<value>` byte for byte. | The flag's value as a string (the default if the flag is absent) equals `<value>` byte for byte. |
+| `Then within <n> seconds the flag value should become "<value>"` | Repeat the scenario's most recent evaluation (same flag, identity and attributes) at most every 250 ms until its value is `<value>`; fail if it is not after `<n>` seconds. Never sleep the whole time and check once. | Same, repeating the same SDK call. |
+| `Then the flag should be enabled` | The reason is not `DISABLED` and the error code is empty. | The flag is present and `enabled` is true (`is_feature_enabled(key)`). |
+| `Then the flag should be disabled` | The value is the caller's default, the reason is `DISABLED`, and the error code is empty: the TCK's `@disabled-flags` contract. A provider that raises instead fails this step. | The flag is present and `enabled` is false. |
+| `Then the disabled flag's configured value should be "<value>"` | Not used: only in `@disabled-value` scenarios, which OpenFeature harnesses exclude. | The flag's `value` (`get_feature_value(key)`), read although the flag is disabled. |
+
+### Two spellings of the typed-trait step
+
+`with trait "<key>" of type "<type>" = "<value>"` (operators) and `with <type> trait "<key>" =
+"<value>"` (override priority) mean the same thing. They came from features written in parallel and
+are both kept so that harnesses already implementing them keep working. New scenarios use the
+`of type` spelling, which matches the OpenFeature TCK's type names and covers `Float`.
+
+## Refresh intervals
+
+A harness sets the interval on the Flagsmith client it builds. `<n>` is 1 in every scenario, a whole
+number of seconds, so every SDK below can take it. Never pass 0: several SDKs treat it as a
+special value. From the SDK sources at the commits shown:
+
+| SDK | Option | Unit | Trap |
+| --- | --- | --- | --- |
+| Python (84c732a) | `environment_refresh_interval_seconds` | seconds (int or float) | Fetches in the constructor, then polls on a thread. |
+| Node (1d09d82) | `environmentRefreshIntervalSeconds` | seconds (fractions allowed) | `0` silently becomes 60. The first poll is one interval after construction. |
+| Java (b636a84) | `withEnvironmentRefreshIntervalSeconds(Integer)` | whole seconds | `0` polls in a tight loop. |
+| Go (2992cd5) | `WithEnvironmentRefreshInterval(time.Duration)` | `Duration` | `0` panics. |
+| .NET (fa256be) | `EnvironmentRefreshInterval` | `TimeSpan` | |
+| Ruby (2de8165) | `environment_refresh_interval_seconds` | seconds | Stops polling for good after more than 10 failures in a row. |
+| Rust (3203f2a) | `environment_refresh_interval_mills` | milliseconds | |
+| Elixir (84bbffe) | `environment_refresh_interval_milliseconds` | milliseconds | Poller starts on the first flag call; a non-positive value becomes 60000. |
+| PHP (520df5c) | `withEnvironmentTtl(int)` | seconds | **No background refresh**: the document is re-fetched only when the application calls `updateEnvironment()`. Excludes `@polling`. |
+
+OpenFeature providers: the Java provider exposes `localEvaluation` and
+`environmentRefreshIntervalSeconds` as provider options and builds its own client; the Go, JS and
+Python providers take a client the harness builds, so the harness sets the option on that client.
+
+## Expected values and Examples tables
+
+Every expected value is generated from the exact environment document the scenario starts with, by
+[`tools/generate-expected.py`](../tools/generate-expected.py) (the Flagsmith Python SDK and
+flagsmith-flag-engine, pinned, which is what the Edge Proxy runs). It rewrites only what sits
+between `# BEGIN GENERATED <name>` and `# END GENERATED <name>`: an Examples table, or a single
+`Then the flag value should be` step. Edit the generator's inputs or the config, never a generated
+block. `refresh.feature` has no generated blocks: its values are the configs' literal values.
+
+Columns no step reads (`hash`, `why`, `what changed`) are documentation: the bucket percentage the
+reference engine computed, and why the row exists.
+
+`uv run tools/generate-expected.py --cases cases.json` writes every evaluation the generator made,
+per area, as JSON, for checking an SDK directly without a harness.

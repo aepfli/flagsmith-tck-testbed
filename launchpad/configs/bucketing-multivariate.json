@@ -1,0 +1,63 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "bucketing-multivariate",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": []
+  },
+  "feature_states": [
+    {
+      "django_id": 10,
+      "featurestate_uuid": "e618c496-3d21-54f4-9d46-65bbfcb96019",
+      "feature": {
+        "id": 10,
+        "name": "mv-allocation",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 103,
+          "mv_fs_value_uuid": "450c8ee5-b1e3-5aea-b8c6-1efc3ed10a53",
+          "percentage_allocation": 50,
+          "multivariate_feature_option": {
+            "id": 103,
+            "value": "blue"
+          }
+        },
+        {
+          "id": 101,
+          "mv_fs_value_uuid": "9c21139c-d0da-5799-9cb3-61ca646953f5",
+          "percentage_allocation": 20,
+          "multivariate_feature_option": {
+            "id": 101,
+            "value": "red"
+          }
+        },
+        {
+          "id": 102,
+          "mv_fs_value_uuid": "c1a839ab-f69d-5e1c-8413-deae3687132f",
+          "percentage_allocation": 30,
+          "multivariate_feature_option": {
+            "id": 102,
+            "value": "green"
+          }
+        }
+      ]
+    }
+  ],
+  "identity_overrides": [],
+  "updated_at": "2026-12-07T00:00:00.000000+00:00"
+}

@@ -1,0 +1,555 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "overrides-priority",
+  "allow_client_traits": true,
+  "hide_sensitive_data": false,
+  "hide_disabled_flags": null,
+  "use_identity_composite_key_for_hashing": true,
+  "use_identity_overrides_in_local_eval": true,
+  "updated_at": "2026-12-07T00:00:00.000000+00:00",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "enable_realtime_updates": false,
+    "server_key_only_feature_ids": [],
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": [
+      {
+        "id": 101,
+        "name": "gold-tier",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "tier",
+                    "value": "gold"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 2001,
+            "featurestate_uuid": "0645a447-1083-53d9-9ee0-f86dd5d7c990",
+            "feature": {
+              "id": 1,
+              "name": "tiered-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "segment-gold",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2002,
+            "featurestate_uuid": "97a4c644-2bc1-53e0-8d16-d5148365f1c2",
+            "feature": {
+              "id": 2,
+              "name": "companion-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "segment-companion",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2006,
+            "featurestate_uuid": "10436546-eb43-5bf5-8a96-b23b217bf583",
+            "feature": {
+              "id": 6,
+              "name": "value-only-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "segment-value",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2007,
+            "featurestate_uuid": "072c0067-3941-5f01-83f8-1d7116227f0b",
+            "feature": {
+              "id": 7,
+              "name": "enabled-only-flag",
+              "type": "STANDARD"
+            },
+            "enabled": false,
+            "feature_state_value": "configured-value",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2008,
+            "featurestate_uuid": "cf38bf9a-0907-5885-a186-718bf89e66bd",
+            "feature": {
+              "id": 8,
+              "name": "enabled-by-segment-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "dormant-value",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2009,
+            "featurestate_uuid": "cf7b37a0-8804-5fb1-90c6-da38f33ca86f",
+            "feature": {
+              "id": 9,
+              "name": "segment-multivariate-flag",
+              "type": "MULTIVARIATE"
+            },
+            "enabled": true,
+            "feature_state_value": "segment-control",
+            "feature_segment": null,
+            "multivariate_feature_state_values": [
+              {
+                "id": 3011,
+                "mv_fs_value_uuid": "8a0ff7c9-a384-5e78-aede-9ef56062165a",
+                "percentage_allocation": 30,
+                "multivariate_feature_option": {
+                  "id": 411,
+                  "value": "segment-variant-a"
+                }
+              },
+              {
+                "id": 3012,
+                "mv_fs_value_uuid": "a7d6afbc-6264-5739-bafc-aa50e2bfcc5a",
+                "percentage_allocation": 30,
+                "multivariate_feature_option": {
+                  "id": 412,
+                  "value": "segment-variant-b"
+                }
+              },
+              {
+                "id": 3013,
+                "mv_fs_value_uuid": "a19fe5a3-60d2-57e8-8f0a-2841529d21fe",
+                "percentage_allocation": 30,
+                "multivariate_feature_option": {
+                  "id": 413,
+                  "value": "segment-variant-c"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 103,
+        "name": "region-eu",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "region",
+                    "value": "eu"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 2103,
+            "featurestate_uuid": "ea913cfb-5d1a-575d-a67d-c74a7fe1d73c",
+            "feature": {
+              "id": 3,
+              "name": "priority-low-wins-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-region",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2104,
+            "featurestate_uuid": "f30ff838-c7b2-5a6e-9809-e1ba8e29028a",
+            "feature": {
+              "id": 4,
+              "name": "priority-reversed-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-region",
+            "feature_segment": {
+              "priority": 1
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2105,
+            "featurestate_uuid": "355e672e-9894-5987-99da-dd0d35444e6f",
+            "feature": {
+              "id": 5,
+              "name": "priority-tie-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-region",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      },
+      {
+        "id": 102,
+        "name": "plan-pro",
+        "rules": [
+          {
+            "type": "ALL",
+            "conditions": [],
+            "rules": [
+              {
+                "type": "ALL",
+                "conditions": [
+                  {
+                    "operator": "EQUAL",
+                    "property_": "plan",
+                    "value": "pro"
+                  }
+                ],
+                "rules": []
+              }
+            ]
+          }
+        ],
+        "feature_states": [
+          {
+            "django_id": 2203,
+            "featurestate_uuid": "b6b6447a-29f8-5eb0-b82c-403c4ca2e156",
+            "feature": {
+              "id": 3,
+              "name": "priority-low-wins-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-plan",
+            "feature_segment": {
+              "priority": 1
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2204,
+            "featurestate_uuid": "afebf6e0-b26d-5f77-abd4-0410dc2db616",
+            "feature": {
+              "id": 4,
+              "name": "priority-reversed-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-plan",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          },
+          {
+            "django_id": 2205,
+            "featurestate_uuid": "cf2f6f06-eae7-576a-81bd-4e7679518dd6",
+            "feature": {
+              "id": 5,
+              "name": "priority-tie-flag",
+              "type": "STANDARD"
+            },
+            "enabled": true,
+            "feature_state_value": "from-plan",
+            "feature_segment": {
+              "priority": 0
+            },
+            "multivariate_feature_state_values": []
+          }
+        ]
+      }
+    ]
+  },
+  "feature_states": [
+    {
+      "django_id": 1001,
+      "featurestate_uuid": "ed24a65c-9ade-54d1-96c5-e09b52b071ce",
+      "feature": {
+        "id": 1,
+        "name": "tiered-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-default",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1002,
+      "featurestate_uuid": "518c7909-21b3-507b-aca1-c9cf1919fe3e",
+      "feature": {
+        "id": 2,
+        "name": "companion-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-companion",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1003,
+      "featurestate_uuid": "8f617c9b-bef6-5fd9-be2d-a8fa3b87e3f7",
+      "feature": {
+        "id": 3,
+        "name": "priority-low-wins-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-default",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1004,
+      "featurestate_uuid": "3c797113-e996-5837-9a33-b1495e58e0f7",
+      "feature": {
+        "id": 4,
+        "name": "priority-reversed-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-default",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1005,
+      "featurestate_uuid": "644f4f22-2672-5623-8447-bcc9c98f2598",
+      "feature": {
+        "id": 5,
+        "name": "priority-tie-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-default",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1006,
+      "featurestate_uuid": "85ba7a8e-6140-5340-8e4a-4391f0edb713",
+      "feature": {
+        "id": 6,
+        "name": "value-only-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-value",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1007,
+      "featurestate_uuid": "aa35aa06-c516-5821-948a-68659750f232",
+      "feature": {
+        "id": 7,
+        "name": "enabled-only-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "configured-value",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1008,
+      "featurestate_uuid": "86b63e91-9cb1-5186-9eb6-d1157b691613",
+      "feature": {
+        "id": 8,
+        "name": "enabled-by-segment-flag",
+        "type": "STANDARD"
+      },
+      "enabled": false,
+      "feature_state_value": "dormant-value",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    },
+    {
+      "django_id": 1009,
+      "featurestate_uuid": "cc3ccd9a-9e12-55c4-a782-e4d6f0b7e898",
+      "feature": {
+        "id": 9,
+        "name": "segment-multivariate-flag",
+        "type": "MULTIVARIATE"
+      },
+      "enabled": true,
+      "feature_state_value": "environment-control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 3001,
+          "mv_fs_value_uuid": "0dcf8a9e-11b3-59c5-9d96-13da2ce3d67e",
+          "percentage_allocation": 100,
+          "multivariate_feature_option": {
+            "id": 401,
+            "value": "environment-variant"
+          }
+        }
+      ]
+    },
+    {
+      "django_id": 1010,
+      "featurestate_uuid": "156000b6-9058-5ef2-9ceb-94cb5c32fa1b",
+      "feature": {
+        "id": 10,
+        "name": "identity-disabled-flag",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "identity-disabled-value",
+      "feature_segment": null,
+      "multivariate_feature_state_values": []
+    }
+  ],
+  "identity_overrides": [
+    {
+      "identifier": "overridden-user",
+      "identity_uuid": "b726cfd8-ad62-5db0-a926-c4e80c21a583",
+      "django_id": null,
+      "created_date": "2026-12-07T00:00:00.000000+00:00",
+      "environment_api_key": "provider-tck-client-key",
+      "composite_key": "provider-tck-client-key_overridden-user",
+      "identity_traits": [
+        {
+          "trait_key": "tier",
+          "trait_value": "gold"
+        }
+      ],
+      "identity_features": [
+        {
+          "django_id": null,
+          "featurestate_uuid": "d2170ba5-cb73-5752-b2e6-3d1dccd6d3e1",
+          "feature": {
+            "id": 1,
+            "name": "tiered-flag",
+            "type": "STANDARD"
+          },
+          "enabled": true,
+          "feature_state_value": "identity-value",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        },
+        {
+          "django_id": null,
+          "featurestate_uuid": "de83f99a-8b02-5058-8ccd-592c6804f86b",
+          "feature": {
+            "id": 10,
+            "name": "identity-disabled-flag",
+            "type": "STANDARD"
+          },
+          "enabled": false,
+          "feature_state_value": "identity-disabled-value",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        },
+        {
+          "django_id": null,
+          "featurestate_uuid": "a28436b3-adc8-571a-9095-b8ca66284f0f",
+          "feature": {
+            "id": 9,
+            "name": "segment-multivariate-flag",
+            "type": "MULTIVARIATE"
+          },
+          "enabled": true,
+          "feature_state_value": "identity-fixed",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        }
+      ]
+    },
+    {
+      "identifier": "second-overridden-user",
+      "identity_uuid": "9eb26a12-17d3-504e-a724-f54d68df72f3",
+      "django_id": null,
+      "created_date": "2026-12-07T00:00:00.000000+00:00",
+      "environment_api_key": "provider-tck-client-key",
+      "composite_key": "provider-tck-client-key_second-overridden-user",
+      "identity_traits": [],
+      "identity_features": [
+        {
+          "django_id": null,
+          "featurestate_uuid": "7b9613a0-4913-5ecc-97a1-c79776d1beec",
+          "feature": {
+            "id": 1,
+            "name": "tiered-flag",
+            "type": "STANDARD"
+          },
+          "enabled": true,
+          "feature_state_value": "second-identity-value",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        }
+      ]
+    },
+    {
+      "identifier": "comma,user",
+      "identity_uuid": "90cc07de-b56a-5c72-8554-9909465e4ae5",
+      "django_id": null,
+      "created_date": "2026-12-07T00:00:00.000000+00:00",
+      "environment_api_key": "provider-tck-client-key",
+      "composite_key": "provider-tck-client-key_comma,user",
+      "identity_traits": [],
+      "identity_features": [
+        {
+          "django_id": null,
+          "featurestate_uuid": "c9a9f03a-6636-58bd-8588-761cc0d391ce",
+          "feature": {
+            "id": 1,
+            "name": "tiered-flag",
+            "type": "STANDARD"
+          },
+          "enabled": true,
+          "feature_state_value": "comma-identity-value",
+          "feature_segment": null,
+          "multivariate_feature_state_values": []
+        }
+      ]
+    }
+  ]
+}

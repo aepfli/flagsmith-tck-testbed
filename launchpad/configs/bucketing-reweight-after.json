@@ -1,0 +1,54 @@
+{
+  "id": 1,
+  "api_key": "provider-tck-client-key",
+  "name": "bucketing-reweight-after",
+  "project": {
+    "id": 1,
+    "name": "provider-tck",
+    "hide_disabled_flags": false,
+    "organisation": {
+      "id": 1,
+      "name": "provider-tck",
+      "feature_analytics": false,
+      "stop_serving_flags": false,
+      "persist_trait_data": false
+    },
+    "segments": []
+  },
+  "feature_states": [
+    {
+      "django_id": 30,
+      "featurestate_uuid": "a4153665-e7b6-5023-8302-8df1c8be0143",
+      "feature": {
+        "id": 30,
+        "name": "mv-reweight",
+        "type": "STANDARD"
+      },
+      "enabled": true,
+      "feature_state_value": "control",
+      "feature_segment": null,
+      "multivariate_feature_state_values": [
+        {
+          "id": 301,
+          "mv_fs_value_uuid": "b669ac05-61d8-5fca-92c0-2defc007910d",
+          "percentage_allocation": 50,
+          "multivariate_feature_option": {
+            "id": 301,
+            "value": "alpha"
+          }
+        },
+        {
+          "id": 302,
+          "mv_fs_value_uuid": "c0c90c0a-cd98-5d59-9217-5e0c09d1d633",
+          "percentage_allocation": 50,
+          "multivariate_feature_option": {
+            "id": 302,
+            "value": "beta"
+          }
+        }
+      ]
+    }
+  ],
+  "identity_overrides": [],
+  "updated_at": "2026-12-07T00:00:00.000000+00:00"
+}
