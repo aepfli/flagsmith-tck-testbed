@@ -16,7 +16,7 @@ step listed in both files means the same thing.
 
 | Step | Meaning |
 | --- | --- |
-| `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | As STEPS.md's trait step, but the trait has a type. `<type>` uses the OpenFeature TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). OpenFeature: a context attribute of that type beside the targeting key. Plain SDK: a trait whose value is the language's native value of that type. The harness must not convert the value further: passing `"5"` as text and `5` as a number is the point of the rows. |
+| `When the flag is evaluated for identity "<identifier>" with trait "<key>" of type "<type>" = "<value>"` | As STEPS.md's trait step, but the trait has a type. `<type>` uses the OpenFeature TCK's names: `String` (the text as is, `""` included), `Integer` (a whole number), `Float` (a double; `5.0` stays a float), `Boolean` (`true` / `false`). OpenFeature: a context attribute of that type beside the targeting key. Plain SDK: a trait whose value is the language's native value of that type. The harness must not convert the value further: passing `"5"` as text and `5` as a number is the point of the rows. Where a provider reads traits from somewhere other than top-level attributes (the JS provider reads `context.traits`), the harness puts the trait there, with its type. |
 
 The untyped STEPS.md step (`with trait "<key>" = "<value>"`) is the same as this step with
 `of type "String"`.
